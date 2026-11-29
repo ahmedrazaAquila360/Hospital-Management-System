@@ -16,6 +16,7 @@ export async function updateEmergencyCase(data:EmergencyUpdate,actor:SessionUser
    change.clinicianId=data.clinicianId;
   }
   if(data.categoryId){
+   const {assertProductionPolicy}=await import("@/server/pilot/approval");await assertProductionPolicy("TRIAGE");
    await tx.triageCategory.findFirstOrThrow({where:{id:data.categoryId,active:true},select:{id:true}});
    change.categoryId=data.categoryId;change.triagedAt=new Date();change.status="TRIAGED";
   }

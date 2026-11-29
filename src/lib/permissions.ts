@@ -31,6 +31,11 @@ type ActionDef = { action: string; label: string; description: string };
 
 /** Modules, the actions each one supports, and what each action controls. */
 export const PERMISSION_CATALOG = [
+  {module:"pilot",label:"Pilot acceptance",actions:[
+    {action:"view",label:"View",description:"View authorized pilot items and responsibilities."},
+    {action:"manage",label:"Configure",description:"Hospital administrators configure reviewers, devices and support contacts."},
+    {action:"review",label:"Review",description:"Record a decision for an assigned acceptance item."},
+  ]},
   { module: "attendance", label: "Attendance", actions: [
     { action: "view", label: "View own", description: "Read own shifts and check in or out." },
     { action: "manage", label: "Manage", description: "Schedule staff shifts and audit corrections." },

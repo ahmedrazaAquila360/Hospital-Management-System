@@ -1,0 +1,81 @@
+import 'dotenv/config';
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import {basePrisma} from '../src/lib/prisma-base';
+import {prisma,withBranch} from '../src/lib/prisma';
+import {ALL_PERMISSION_KEYS,type SessionUser} from '../src/lib/permissions';
+import {initializePilotRegister,savePilotParty,savePilotItem,decidePilotItem} from '../src/server/pilot/service';
+import {pilotRegister} from '../src/server/pilot/queries';
+import {assertProductionPolicy,currentPilotGate} from '../src/server/pilot/approval';
+import {updateAppointmentStatus} from '../src/server/appointments/service';
+import {postAdmissionDeposit} from '../src/server/admissions/transactions';
+import {setTriageActivation} from '../src/server/pilot/triage-activation';
+import {REQUIRED_PILOT_ITEMS} from '../src/server/pilot/catalog';
+async function main(){
+ assert.equal(process.env.RUN_HOSPITAL_TRANSACTION_TESTS,'1');assert.equal(new URL(process.env.HOSPITAL_DATABASE_URL!).pathname,'/hospital_management_mvp');
+ const tag=randomUUID(),settings=await basePrisma.clinicSettings.findFirstOrThrow(),admin=await basePrisma.user.findUniqueOrThrow({where:{email:'admin@hospital.example'},include:{role:true}});
+ const branches=await Promise.all([0,1].map(i=>basePrisma.branch.create({data:{hospitalId:settings.id,name:'Synthetic pilot '+tag+' '+i}})));
+ const actor:SessionUser={id:admin.id,name:admin.name,email:admin.email,phone:null,avatarUrl:null,permissions:[...ALL_PERMISSION_KEYS],role:{name:'ADMIN',label:'Admin'}};
+ const denied={...actor,permissions:[],role:{name:'CASHIER',label:'Cashier'}};
+ const reviewerActor={...actor,permissions:['pilot.view','pilot.review'],role:{name:'CUSTOM_REVIEWER',label:'Reviewer'}};
+ const env=process.env as Record<string,string|undefined>,oldMode=env.NODE_ENV,oldStage=env.HOSPITAL_DEPLOYMENT_STAGE;
+ try{
+  await basePrisma.branchMembership.create({data:{userId:admin.id,branchId:branches[0].id}});
+  await withBranch(branches[0].id,async()=>{
+   await assert.rejects(initializePilotRegister(denied));await assert.rejects(pilotRegister(denied));await assert.rejects(initializePilotRegister(reviewerActor));
+   await initializePilotRegister(actor);await initializePilotRegister(actor);
+   assert.equal(await prisma.pilotAcceptanceItem.count(),REQUIRED_PILOT_ITEMS.length+1);
+   assert.equal(await prisma.pilotAcceptanceItem.count({where:{status:'AWAITING_OPERATOR_APPROVAL'}}),REQUIRED_PILOT_ITEMS.length+1);
+   assert.equal(await prisma.pilotReviewer.count(),0);assert.equal(await prisma.pilotDevice.count(),0);
+   env.NODE_ENV='production';delete env.HOSPITAL_DEPLOYMENT_STAGE;
+   await assert.rejects(assertProductionPolicy('CLINICAL'),/Awaiting Operator Approval/);
+   await assert.rejects(assertProductionPolicy('FINANCIAL'),/Awaiting Operator Approval/);
+   await assert.rejects(updateAppointmentStatus(actor,'synthetic-nonexistent-visit','CHECKED_IN'),/Awaiting Operator Approval/);
+   await assert.rejects(postAdmissionDeposit({id:'synthetic-nonexistent-admission',amount:'1.00',expectedTotal:'0.00',method:'CASH'},actor.id),/Awaiting Operator Approval/);
+   env.HOSPITAL_DEPLOYMENT_STAGE='staging';await assertProductionPolicy('CLINICAL');env.NODE_ENV=oldMode;
+   const triage=await prisma.triageCategory.create({data:{name:'Synthetic test category',priority:1,color:'#64748b',escalationRule:'Test fixture only',active:false}});
+   await assert.rejects(setTriageActivation(triage.id,true,actor),/Awaiting Operator Approval/);
+   const reviewer=await savePilotParty('reviewer',{name:'Synthetic test reviewer',responsibility:'Synthetic internal acceptance only',accountUserId:admin.id,active:true},actor);
+   const device=await savePilotParty('device',{name:'Synthetic test printer',kind:'PRINTER',details:'Synthetic fixture, not an intended hospital device',active:true},actor);
+   const scanner=await savePilotParty('device',{name:'Synthetic scanner',kind:'BARCODE_SCANNER',details:'Synthetic fixture only',active:true},actor);
+   const display=await savePilotParty('device',{name:'Synthetic display',kind:'QUEUE_DISPLAY',details:'Synthetic fixture only',active:true},actor);
+   const edit=async(id:string,extra:Record<string,unknown>={})=>{const item=await prisma.pilotAcceptanceItem.findUniqueOrThrow({where:{id}});return savePilotItem({...item,reviewerId:reviewer.id,deviceId:item.coverageKey==='printing'?device.id:item.coverageKey==='barcode'?scanner.id:item.coverageKey==='queue'?display.id:undefined,details:'Synthetic test acceptance procedure only',...extra},actor)};
+   let release=await prisma.pilotAcceptanceItem.findFirstOrThrow({where:{gateKey:'PRODUCTION_RELEASE'}});release=await edit(release.id);
+   const decide=(item:{id:string;version:number},extra:Record<string,unknown>={},who=actor)=>decidePilotItem({id:item.id,version:item.version,status:'APPROVED',comment:'Synthetic evidence only',evidenceReference:'synthetic://'+tag,...extra},who);
+   await assert.rejects(decide(release),/Complete current required/);
+   let clinical=await prisma.pilotAcceptanceItem.findFirstOrThrow({where:{gateKey:'CLINICAL'}});clinical=await edit(clinical.id);
+   await assert.rejects(decide(clinical,{status:'NOT_APPLICABLE'}),/cannot be marked/);
+   await assert.rejects(decide(clinical,{evidenceReference:''}),/evidence reference/);
+   await assert.rejects(decide(clinical,{},denied),/permission/);
+   await assert.rejects(decide(clinical,{}, {...actor,id:'another-account'}),/assigned account/);
+   const concurrency=await Promise.allSettled([decide(clinical),decide(clinical)]);assert.equal(concurrency.filter(r=>r.status==='fulfilled').length,1,'Stale concurrent decisions must fail');
+   assert.equal((await pilotRegister(reviewerActor)).items.length,2,'Custom reviewers only see own assignments');
+   const barcode=await prisma.pilotAcceptanceItem.findFirstOrThrow({where:{coverageKey:'barcode'}});
+   const withoutDevice=await edit(barcode.id,{deviceId:undefined});await assert.rejects(decide(withoutDevice),/actual intended device/);
+   const external=await savePilotParty('reviewer',{name:'Synthetic external reviewer',responsibility:'Synthetic external review',email:'external@example.invalid',active:true},actor);
+   const ordinary=await savePilotItem({title:'Synthetic external evidence',category:'OTHER',details:'Test only',required:false,reviewerId:external.id},actor);
+   await assert.rejects(decide(ordinary),/attest external/);
+   await assert.rejects(decide(ordinary,{externalAttestation:true}),/formal approval date/);
+   await assert.rejects(decide(ordinary,{externalAttestation:true,formalApprovalDate:'2999-01-01'}),/future/);
+   await decide(ordinary,{externalAttestation:true,formalApprovalDate:'2020-01-01'});
+   await savePilotParty('contact',{name:'Synthetic support',responsibility:'Synthetic escalation',email:'support@example.invalid',instructions:'Test-only escalation procedure',active:true},actor);
+   for(const item of await prisma.pilotAcceptanceItem.findMany({where:{required:true,gateKey:{not:'PRODUCTION_RELEASE'}}}))await decide(await edit(item.id));
+   for(const item of await prisma.pilotAcceptanceItem.findMany({where:{required:true,gateKey:null}}))await decide(await edit(item.id));
+   release=await prisma.pilotAcceptanceItem.findUniqueOrThrow({where:{id:release.id}});await decide(release);
+   assert.equal(await prisma.$transaction(tx=>currentPilotGate(tx,'PRODUCTION_RELEASE')),true);
+   await setTriageActivation(triage.id,true,actor);assert.equal((await prisma.triageCategory.findUniqueOrThrow({where:{id:triage.id}})).active,true);
+   env.NODE_ENV='production';delete env.HOSPITAL_DEPLOYMENT_STAGE;await assertProductionPolicy('CLINICAL');await assertProductionPolicy('FINANCIAL');env.NODE_ENV=oldMode;
+   // Device changes invalidate linked decisions and overall authorization.
+   await savePilotParty('device',{id:device.id,name:'Changed synthetic device',kind:'PRINTER',details:'Changed test fixture',active:true},actor);
+   assert.equal(await prisma.$transaction(tx=>currentPilotGate(tx,'PRODUCTION_RELEASE')),false);
+   const register=await pilotRegister(actor);assert(register.history.some(h=>h.action==='INVALIDATE'));assert(register.resourceHistory.length>=5);
+   env.NODE_ENV='production';delete env.HOSPITAL_DEPLOYMENT_STAGE;await assert.rejects(assertProductionPolicy('FINANCIAL'),/Awaiting Operator Approval/);env.NODE_ENV=oldMode;
+   await withBranch(branches[1].id,async()=>{assert.equal((await pilotRegister(actor)).items.length,0);await assert.rejects(savePilotItem({id:clinical.id,version:clinical.version,title:'Cross branch forbidden',category:'CLINICAL',required:true},actor));});
+  });
+  console.log('Pilot acceptance passed: awaiting defaults, idempotent coverage, roles/branch isolation, reviewer identity/evidence/date controls, concurrent decision protection, current approval gates, audited invalidation and explicit non-live staging.');
+ }finally{
+  if(oldMode===undefined)delete env.NODE_ENV;else env.NODE_ENV=oldMode;if(oldStage===undefined)delete env.HOSPITAL_DEPLOYMENT_STAGE;else env.HOSPITAL_DEPLOYMENT_STAGE=oldStage;
+  const where={branchId:{in:branches.map(b=>b.id)}};await basePrisma.triageCategory.deleteMany({where});await basePrisma.pilotAcceptanceItem.deleteMany({where});await basePrisma.pilotReviewer.deleteMany({where});await basePrisma.pilotDevice.deleteMany({where});await basePrisma.pilotContact.deleteMany({where});await basePrisma.activityLog.deleteMany({where});await basePrisma.branchMembership.deleteMany({where});await basePrisma.branch.deleteMany({where:{id:{in:branches.map(b=>b.id)}}});
+ }
+}
+main().finally(()=>basePrisma.$disconnect());

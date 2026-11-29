@@ -1,3 +1,4 @@
+import {assertProductionPolicy} from '@/server/pilot/approval';
 import 'server-only';
 import {can,type SessionUser} from '@/lib/permissions';
 import {prisma} from '@/lib/prisma';
@@ -5,6 +6,7 @@ import {patientScope} from '@/server/patients/access';
 import {toothUpdateSchema} from '@/lib/validations/dental-chart';
 export async function recordToothCondition(input:{toothId:string;condition:string;notes?:string;surface?:string},user:SessionUser):Promise<{success:boolean;error?:string;patientId?:string}>{
  if(!can(user,'dental_chart.edit'))return {success:false,error:"You don't have permission to do that."};
+ await assertProductionPolicy("CLINICAL");
  const parsed=toothUpdateSchema.safeParse(input);if(!parsed.success)return {success:false,error:parsed.error.issues[0]?.message??'Invalid input.'};
  const {toothId,condition,notes,surface}=parsed.data;
  return prisma.$transaction(async tx=>{

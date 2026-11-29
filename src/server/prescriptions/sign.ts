@@ -9,6 +9,7 @@ import type {PrescriptionFormState} from "./actions";
 export async function signPrescription(formData:FormData,user:SessionUser,reviewMedicines=medicationReview):Promise<PrescriptionFormState & {prescriptionId?:string;patientId?:string}>{
   if (!can(user, "prescriptions.create")) return { error: "You don't have permission to do that." };
 
+ const {assertProductionPolicy}=await import("@/server/pilot/approval");await assertProductionPolicy("CLINICAL");
   const names = formData.getAll("medicineName") as string[];
   const routes = formData.getAll("route") as string[];
   const dosages = formData.getAll("dosage") as string[];

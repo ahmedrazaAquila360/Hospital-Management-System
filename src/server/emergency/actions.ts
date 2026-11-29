@@ -34,3 +34,11 @@ export async function updateEmergency(form:FormData){
  await updateEmergencyCase(data,actor);
  revalidatePath("/emergency");
 }
+
+export async function changeTriageActivation(form:FormData){
+ const actor=await requirePermission("emergency.manage");
+ const id=z.string().min(1).parse(form.get("id"));
+ const active=z.enum(["true","false"]).parse(form.get("active"))==="true";
+ const {setTriageActivation}=await import("@/server/pilot/triage-activation");await setTriageActivation(id,active,actor);
+ revalidatePath("/emergency");
+}

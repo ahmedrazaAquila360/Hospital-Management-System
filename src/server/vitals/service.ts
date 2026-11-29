@@ -1,3 +1,4 @@
+import {assertProductionPolicy} from '@/server/pilot/approval';
 import 'server-only';
 import {z} from 'zod';
 import {prisma} from '@/lib/prisma';
@@ -8,6 +9,7 @@ const valuesSchema=z.object({systolic:z.number().positive().max(10000).optional(
 export function vitalScope(actor:SessionUser){return requiresPatientAssignment(actor)?encounterScope(actor):{};}
 export async function recordVitals(input:{encounterId:string;observedAt:Date;values:Record<string,number>;correctionOfId?:string;reason?:string},actor:SessionUser){
  if(!can(actor,'vitals.create')||!can(actor,'vitals.view'))throw new Error('Vital entry permission required.');
+ await assertProductionPolicy("CLINICAL");
  const values=valuesSchema.parse(input.values);z.date().max(new Date(Date.now()+60000),'Observation cannot be in the future.').parse(input.observedAt);
  return prisma.$transaction(async tx=>{
  const encounter=await tx.encounter.findFirstOrThrow({where:{id:input.encounterId,...vitalScope(actor)},include:{appointment:true,admission:true}});
@@ -23,6 +25,7 @@ export async function recordVitals(input:{encounterId:string;observedAt:Date;val
 }
 export async function reviewVitals(id:string,note:string,actor:SessionUser){
  if(!can(actor,'vitals.review')||!can(actor,'vitals.view'))throw new Error('Vital review permission required.');z.string().trim().min(3).max(1000).parse(note);
+ await assertProductionPolicy("CLINICAL");
  return prisma.$transaction(async tx=>{
  await tx.vitalObservation.findFirstOrThrow({where:{id,encounter:vitalScope(actor)}});
  const review=await tx.vitalReview.create({data:{observationId:id,reviewerId:actor.id,note:note.trim()}});

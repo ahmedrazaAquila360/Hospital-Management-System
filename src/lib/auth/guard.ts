@@ -22,6 +22,12 @@ export async function requireUser(): Promise<SessionUser> {
 export async function requirePermission(key: PermissionKey): Promise<SessionUser> {
   const user = await requireUser();
   if (!can(user, key)) redirect(`/no-access?permission=${encodeURIComponent(key)}`);
+  if (["patients.create","patients.edit","appointments.create","appointments.edit","opd.edit","prescriptions.create","treatments.create","treatments.edit","lab.create","lab.edit","lab.approve","pharmacy.edit","ipd.create","ipd.edit","ipd.approve","emergency.create","emergency.edit","vitals.create","vitals.review","pharmacy.manage"].includes(key)) {
+    const {assertProductionPolicy}=await import("@/server/pilot/approval");await assertProductionPolicy("CLINICAL");
+  }
+  if (["billing.create","billing.payments","billing.discount","billing.refund"].includes(key)) {
+    const {assertProductionPolicy}=await import("@/server/pilot/approval");await assertProductionPolicy("FINANCIAL");
+  }
   return user;
 }
 

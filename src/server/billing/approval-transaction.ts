@@ -1,3 +1,4 @@
+import {assertProductionPolicy} from '@/server/pilot/approval';
 import "server-only";
 import {Prisma} from "@/generated/prisma/client";
 import {can,type SessionUser} from "@/lib/permissions";
@@ -7,6 +8,7 @@ import {applyInvoiceRefund} from "./refund-transaction";
 export async function applyFinancialDecision(data:{id:string;decision:"APPROVE"|"REJECT";reason:string},actor:SessionUser){
  if(!["ADMIN","SUPER_ADMIN"].includes(actor.role.name))throw new Error("Administrator approval is required until hospital policy is approved.");
  if(data.decision==="REJECT"&&!data.reason)throw new Error("Record a rejection reason.");
+ await assertProductionPolicy('FINANCIAL');
  return prisma.$transaction(async tx=>{
   await tx.$queryRaw`SELECT id FROM "FinancialApproval" WHERE id=${data.id} FOR UPDATE`;
   const request=await tx.financialApproval.findFirstOrThrow({where:{id:data.id,status:"REQUESTED"}});

@@ -1,5 +1,6 @@
 "use server";
 
+import {assertProductionPolicy} from '@/server/pilot/approval';
 import {randomUUID} from "node:crypto";
 import {revalidatePath} from "next/cache";
 import {Prisma} from "@/generated/prisma/client";
@@ -11,6 +12,7 @@ const amount=z.string().regex(/^\d{1,8}(\.\d{1,2})?$/);
 
 export async function openCashierShift(form:FormData){
  const actor=await requirePermission("billing.shifts");
+ await assertProductionPolicy("CASHIER");
  const openingCash=new Prisma.Decimal(amount.parse(form.get("openingCash")));
  await prisma.$transaction(async tx=>{
   const prior=await tx.cashierShift.findFirst({where:{cashierId:actor.id,status:"OPEN"}});
@@ -22,6 +24,7 @@ export async function openCashierShift(form:FormData){
 
 export async function submitCashierShift(form:FormData){
  const actor=await requirePermission("billing.shifts");
+ await assertProductionPolicy("CASHIER");
  const id=z.string().min(1).parse(form.get("id"));
  const countedCash=new Prisma.Decimal(amount.parse(form.get("countedCash")));
  await prisma.$transaction(async tx=>{
@@ -37,6 +40,7 @@ export async function submitCashierShift(form:FormData){
 
 export async function approveCashierShift(form:FormData){
  const actor=await requirePermission("billing.shiftApprove");
+ await assertProductionPolicy("CASHIER");
  if(!["ADMIN","SUPER_ADMIN"].includes(actor.role.name))throw new Error("Administrator approval is required until hospital closing policy is approved.");
  const id=z.string().min(1).parse(form.get("id"));
  const reason=z.string().trim().max(500).parse(form.get("reason")??"");

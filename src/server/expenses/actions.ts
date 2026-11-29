@@ -1,5 +1,6 @@
 "use server";
 
+import {assertProductionPolicy} from '@/server/pilot/approval';
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { assertPermission, requireUser } from "@/lib/auth/guard";
@@ -10,6 +11,7 @@ export type ExpenseFormState = { error?: string; success?: boolean };
 
 export async function createExpenseAction(_prev: ExpenseFormState, formData: FormData): Promise<ExpenseFormState> {
   const user = await requireUser();
+  await assertProductionPolicy("FINANCIAL");
   if (!can(user, "expenses.create")) return { error: "You don't have permission to do that." };
 
   const parsed = expenseSchema.safeParse({
@@ -48,6 +50,7 @@ export async function createExpenseAction(_prev: ExpenseFormState, formData: For
 
 export async function deleteExpenseAction(id: string) {
   const user = await requireUser();
+  await assertProductionPolicy("FINANCIAL");
   assertPermission(user, "expenses.delete");
   const expense = await prisma.expense.delete({ where: { id } });
   await prisma.activityLog.create({

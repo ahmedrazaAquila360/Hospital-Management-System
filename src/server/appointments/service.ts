@@ -1,3 +1,4 @@
+import {assertProductionPolicy} from '@/server/pilot/approval';
 import "server-only";
 import { requiresPatientAssignment } from "@/lib/permissions";
 import { doctorDepartment } from "@/server/branches/department";
@@ -74,6 +75,7 @@ function fieldErrorsFrom(issues: { path: PropertyKey[]; message: string }[]) {
 
 export async function createAppointment(user: SessionUser, _prev: AppointmentFormState, formData: FormData): Promise<AppointmentFormState> {
   if (!can(user, "appointments.create")) return { error: "You don't have permission to do that." };
+  await assertProductionPolicy("CLINICAL");
   const parsed = parseForm(formData);
   if (!parsed.success) {
     return { fieldErrors: fieldErrorsFrom(parsed.error.issues), error: "Please fix the highlighted fields." };
@@ -140,6 +142,7 @@ export async function updateAppointment(
   formData: FormData
 ): Promise<AppointmentFormState> {
   if (!can(user, "appointments.edit")) return { error: "You don't have permission to do that." };
+  await assertProductionPolicy("CLINICAL");
   const parsed = parseForm(formData);
   if (!parsed.success) {
     return { fieldErrors: fieldErrorsFrom(parsed.error.issues), error: "Please fix the highlighted fields." };
@@ -203,6 +206,7 @@ export type AppointmentStatusResult = { ok: true } | { ok: false; error: string 
 
 export async function updateAppointmentStatus(user: SessionUser, id: string, status: AppointmentStatus): Promise<AppointmentStatusResult> {
   if (!can(user, "appointments.edit")) throw new Error("Appointment edit permission required.");
+  await assertProductionPolicy("CLINICAL");
   // Only moves the visit flow allows (the menu offers the same ones); a stale page can't
   // reopen a completed visit or skip back.
   const current = await prisma.appointment.findUnique({ where: { id, ...(requiresPatientAssignment(user) && { dentistId: user.id }) }, select: { status: true, dentistId: true } });
@@ -268,6 +272,7 @@ export async function rescheduleAppointment(
   input: { date: string; startTime: string; endTime: string }
 ): Promise<RescheduleResult> {
   if (!can(user, "appointments.edit")) return { ok: false, error: "You don't have permission to reschedule appointments." };
+  await assertProductionPolicy("CLINICAL");
   const { date, startTime, endTime } = input;
   if (!DATE_RE.test(date) || !validDay(date)) return { ok: false, error: "Select a valid date.", field: "date" };
   if (!TIME_RE.test(startTime)) return { ok: false, error: "Select a valid start time.", field: "startTime" };

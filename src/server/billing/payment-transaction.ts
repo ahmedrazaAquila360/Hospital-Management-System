@@ -7,6 +7,7 @@ import {activeCashierShift} from "./cashier-shift";
 
 /** Internal transaction; callers must authenticate and authorize payment collection. */
 export async function postInvoicePayment(data: PaymentInput & { requestId: string }, user: { id: string; name: string; role?: {name:string} }) {
+  const {assertProductionPolicy}=await import("@/server/pilot/approval");await assertProductionPolicy("FINANCIAL");
   return prisma.$transaction(async tx => {
     await tx.$queryRaw`SELECT id FROM "Invoice" WHERE id = ${data.invoiceId} FOR UPDATE`;
     const invoice = await tx.invoice.findUnique({

@@ -11,5 +11,10 @@ export const guardianConfigSchema = z.object({
 export type GuardianConfig = z.infer<typeof guardianConfigSchema>;
 export async function getGuardianConfig(): Promise<GuardianConfig> {
   const settings = await prisma.clinicSettings.findFirst({ select: { guardianConfig: true } });
-  return guardianConfigSchema.parse(settings?.guardianConfig ?? {});
+  const config=guardianConfigSchema.parse(settings?.guardianConfig ?? {});
+  if(process.env.NODE_ENV==='production'){
+    const {currentPilotGate}=await import('@/server/pilot/approval');
+    config.approvedByOperator=await prisma.$transaction(async tx=>await currentPilotGate(tx,'GUARDIAN')&&await currentPilotGate(tx,'PRODUCTION_RELEASE'));
+  }
+  return config;
 }

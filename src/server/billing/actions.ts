@@ -1,5 +1,6 @@
 "use server";
 
+import {assertProductionPolicy} from '@/server/pilot/approval';
 import { z } from "zod";
 import { postInvoiceRefund } from "./refund-transaction";
 import { postInvoicePayment } from "./payment-transaction";
@@ -17,6 +18,7 @@ export type PaymentFormState = { error?: string; success?: boolean };
 
 export async function createInvoiceAction(_prev: InvoiceFormState, formData: FormData): Promise<InvoiceFormState> {
   const user = await requireUser();
+  await assertProductionPolicy("FINANCIAL");
   // The New Invoice page is only reachable with billing.manage; enforce it here too.
   if (!can(user, "billing.create")) return { error: "You don't have permission to create invoices." };
 
@@ -59,6 +61,7 @@ export async function createInvoiceAction(_prev: InvoiceFormState, formData: For
 
 export async function recordPaymentAction(_prev: PaymentFormState, formData: FormData): Promise<PaymentFormState> {
   const user = await requireUser();
+  await assertProductionPolicy("FINANCIAL");
   if (!can(user, "billing.payments")) return { error: "You don't have permission to record payments." };
 
   const parsed = paymentSchema.safeParse({
@@ -89,6 +92,7 @@ export async function recordPaymentAction(_prev: PaymentFormState, formData: For
 
 export async function refundPayment(form: FormData): Promise<PaymentFormState> {
   const actor = await requireUser();
+  await assertProductionPolicy("FINANCIAL");
   if (!can(actor, "billing.refund") || !["ADMIN","SUPER_ADMIN"].includes(actor.role.name)) return { error: "Refund permission and administrator approval are required until hospital policy is approved." };
   const parsed = z.object({
     invoiceId: z.string().min(1), requestId: z.uuid(),
@@ -111,7 +115,7 @@ export async function refundPayment(form: FormData): Promise<PaymentFormState> {
 }
 
 export async function voidInvoiceAction(form:FormData){
- const actor=await requireUser();
+ const actor=await requireUser();await assertProductionPolicy("FINANCIAL");
  const data=z.object({invoiceId:z.string().min(1),reason:z.string().trim().min(3).max(500)}).parse(Object.fromEntries(form));
  await voidManualInvoice(data.invoiceId,data.reason,actor);
  revalidatePath("/billing/invoices");revalidatePath(`/billing/invoices/${data.invoiceId}`);

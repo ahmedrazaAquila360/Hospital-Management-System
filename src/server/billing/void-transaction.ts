@@ -5,6 +5,7 @@ import {can,type SessionUser} from "@/lib/permissions";
 export async function voidManualInvoice(id:string,reason:string,actor:SessionUser){
  if(!can(actor,"billing.void")||!["ADMIN","SUPER_ADMIN"].includes(actor.role.name))throw new Error("Administrator invoice-void permission is required.");
  if(reason.trim().length<3||reason.length>500)throw new Error("Enter a void reason.");
+ const {assertProductionPolicy}=await import("@/server/pilot/approval");await assertProductionPolicy("FINANCIAL");
  return prisma.$transaction(async tx=>{
   await tx.$queryRaw`SELECT id FROM "Invoice" WHERE id=${id} FOR UPDATE`;
   const invoice=await tx.invoice.findUniqueOrThrow({where:{id},include:{payments:true,items:{include:{serviceCharge:true}}}});

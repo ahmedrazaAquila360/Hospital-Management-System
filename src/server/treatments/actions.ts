@@ -1,4 +1,5 @@
 "use server";
+import {assertProductionPolicy} from '@/server/pilot/approval';
 import { requiresPatientAssignment } from "@/lib/permissions";
 
 import { revalidatePath } from "next/cache";
@@ -73,6 +74,7 @@ async function syncTreatmentTeeth(treatmentId: string, patientId: string, toothN
 
 export async function createTreatmentAction(_prev: TreatmentFormState, formData: FormData): Promise<TreatmentFormState> {
   const user = await requireUser();
+  await assertProductionPolicy("CLINICAL");
   if (!can(user, "treatments.create")) return { error: NO_PERMISSION };
   const parsed = parseForm(formData);
   if (!parsed.success) return { fieldErrors: fieldErrorsFrom(parsed.error.issues), error: "Please fix the highlighted fields." };
@@ -119,6 +121,7 @@ export async function updateTreatmentAction(
   formData: FormData
 ): Promise<TreatmentFormState> {
   const user = await requireUser();
+  await assertProductionPolicy("CLINICAL");
   if (!can(user, "treatments.edit")) return { error: NO_PERMISSION };
   const parsed = parseForm(formData);
   if (!parsed.success) return { fieldErrors: fieldErrorsFrom(parsed.error.issues), error: "Please fix the highlighted fields." };
@@ -167,6 +170,7 @@ export async function updateTreatmentAction(
 
 export async function updateTreatmentStatusAction(id: string, status: TreatmentStatus) {
   const user = await requireUser();
+  await assertProductionPolicy("CLINICAL");
   if (!can(user, "treatments.edit")) throw new Error(NO_PERMISSION);
   const treatment = await prisma.treatment.update({
     where: { id, status: { not: "COMPLETED" }, ...(requiresPatientAssignment(user) && { dentistId: user.id }) },
@@ -208,6 +212,7 @@ export async function updateTreatmentStatusAction(id: string, status: TreatmentS
 
 export async function deleteTreatmentAction(id: string): Promise<{ error?: string }> {
   const user = await requireUser();
+  await assertProductionPolicy("CLINICAL");
   if (!can(user, "treatments.delete")) return { error: NO_PERMISSION };
   const treatment = await prisma.treatment.delete({ where: { id, ...(requiresPatientAssignment(user) && { dentistId: user.id }) } }).catch(() => null);
   if (!treatment) return { error: "This treatment no longer exists." };

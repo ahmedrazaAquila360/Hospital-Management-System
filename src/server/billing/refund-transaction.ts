@@ -1,3 +1,4 @@
+import {assertProductionPolicy} from '@/server/pilot/approval';
 import "server-only";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@/generated/prisma/client";
@@ -6,6 +7,7 @@ import {activeCashierShift} from "./cashier-shift";
 
 /** Internal transaction; the action must authorize billing.refund before calling. */
 export async function postInvoiceRefund(data: { invoiceId: string; requestId: string; amount: string; reason: string; method: PaymentMethod }, actorId: string) {
+ await assertProductionPolicy('FINANCIAL');
   return prisma.$transaction(tx=>applyInvoiceRefund(tx,data,actorId));
 }
 

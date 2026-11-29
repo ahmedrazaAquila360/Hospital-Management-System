@@ -1,0 +1,7 @@
+export const PILOT_CATEGORIES=['CLINICAL','FINANCIAL','ACCESS','PRINTING','BARCODE','QUEUE','BACKUP','RECOVERY','MEDICATION','SUPPORT','REGULATORY','OTHER'] as const;
+export const PILOT_GATES=['CLINICAL','FINANCIAL','TRIAGE','GUARDIAN','CASHIER','BACKUP_RECOVERY','PRODUCTION_RELEASE'] as const;
+export type PilotGate=typeof PILOT_GATES[number];
+export const PILOT_STATUS_LABEL={AWAITING_OPERATOR_APPROVAL:'Awaiting Operator Approval',IN_REVIEW:'In Review',APPROVED:'Approved',REJECTED:'Rejected',NOT_APPLICABLE:'Not Applicable'} as const;
+export const REQUIRED_PILOT_ITEMS=[
+ ['clinical','CLINICAL','Clinical workflow acceptance','CLINICAL'],['financial','FINANCIAL','Financial transactions and discount/refund policy','FINANCIAL'],['access','ACCESS','Staff permissions and branch isolation',null],['printing','PRINTING','Hospital document printing',null],['barcode','BARCODE','Barcode device acceptance',null],['queue','QUEUE','Patient queue display acceptance',null],['backup','BACKUP','Backup, retention and recovery policy','BACKUP_RECOVERY'],['recovery','RECOVERY','Database and document recovery rehearsal',null],['medication','MEDICATION','Formulary and medication warning review',null],['support','SUPPORT','Support contacts and escalation procedure',null],['regulatory','REGULATORY','Hospital management and regulatory review',null],['triage','CLINICAL','Emergency triage policy','TRIAGE'],['guardian','FINANCIAL','Revenue Guardian rule thresholds','GUARDIAN'],['cashier','FINANCIAL','Cashier shifts and closing policy','CASHIER'],
+] as const;

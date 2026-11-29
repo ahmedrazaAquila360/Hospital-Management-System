@@ -210,6 +210,7 @@ export async function changeAdmission(id: string, action: "transfer" | "request"
 }
 
 export async function postAdmissionDeposit(data: { id: string; amount: string; expectedTotal: string; method: PaymentMethod }, actorId: string) {
+  const {assertProductionPolicy}=await import("@/server/pilot/approval");await assertProductionPolicy("FINANCIAL");
   const amount = new Prisma.Decimal(data.amount);
   if (!amount.gt(0)) throw new Error("Deposit must be greater than zero.");
   return prisma.$transaction(async tx => {

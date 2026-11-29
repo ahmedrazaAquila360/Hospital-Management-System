@@ -8,6 +8,7 @@ import {z} from "zod";
 
 export async function createManualInvoice(input: InvoiceInput, requestId: string, actor: SessionUser) {
   if(!can(actor,"billing.create")) throw new Error("Invoice creation permission required.");
+  const {assertProductionPolicy}=await import("@/server/pilot/approval");await assertProductionPolicy("FINANCIAL");
   const data=invoiceSchema.parse(input);z.uuid().parse(requestId);
   if(data.discount && (!can(actor,"billing.discount") || !["ADMIN","SUPER_ADMIN"].includes(actor.role.name))) throw new Error("Administrator approval is required for discounts until hospital policy is approved.");
   const branchId=await requestBranch();

@@ -1,5 +1,6 @@
 "use server";
 
+import {assertProductionPolicy} from '@/server/pilot/approval';
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
@@ -21,6 +22,7 @@ function formBool(formData: FormData, key: string) {
 
 export async function createPatientAction(_prev: PatientFormState, formData: FormData): Promise<PatientFormState> {
   const user = await requireUser();
+  await assertProductionPolicy("CLINICAL");
   if (!can(user, "patients.create")) return { error: "You don't have permission to do that." };
 
   const parsed = patientSchema.safeParse({
@@ -77,6 +79,7 @@ export async function createPatientAction(_prev: PatientFormState, formData: For
 
 export async function updatePatientAction(id: string, _prev: PatientFormState, formData: FormData): Promise<PatientFormState> {
   const user = await requireUser();
+  await assertProductionPolicy("CLINICAL");
   if (!can(user, "patients.edit")) return { error: "You don't have permission to do that." };
 
   const parsed = patientSchema.safeParse({
@@ -184,6 +187,7 @@ export async function updatePatientAction(id: string, _prev: PatientFormState, f
 
 export async function deletePatientAction(id: string) {
   const user = await requireUser();
+  await assertProductionPolicy("CLINICAL");
   assertPermission(user, "patients.delete");
   const patient = await prisma.patient.update({ where: { id, AND: [patientScope(user)], admissions: { none: { dischargedAt: null, status: { not: "CANCELLED" } } } }, data: { archivedAt: new Date() } });
   await prisma.activityLog.create({
