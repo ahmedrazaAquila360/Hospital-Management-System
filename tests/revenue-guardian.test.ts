@@ -18,7 +18,10 @@ async function main(){
   const alert=await prisma.revenueAlert.findUniqueOrThrow({where:{branchId_rule_sourceId:{branchId:'branch-main',rule:'RELEASED_LAB_UNBILLED',sourceId:order.id}}});
   assert.equal(alert.status,'OPEN');assert.equal(alert.impact?.toFixed(2),'25.00');
   assert.equal(await prisma.revenueAlert.count({where:{rule:'RELEASED_LAB_UNBILLED',sourceId:order.id}}),1);
-  const invoice=await prisma.invoice.create({data:{invoiceNumber:'LAB-'+order.id,patientId:patient.id,dentistId:doctor.id,subtotal:25,total:25,items:{create:{description:'Synthetic lab',quantity:1,unitPrice:25,amount:25}}}});
+  const invoice=await prisma.invoice.create({data:{invoiceNumber:'LAB-'+order.id,patientId:patient.id,dentistId:doctor.id,subtotal:25,total:25}});
+  await scanRevenueGuardian(actor.id);
+  assert.equal((await prisma.revenueAlert.findUniqueOrThrow({where:{id:alert.id}})).status,'OPEN','An invoice header without a charge line must not resolve unbilled laboratory work');
+  await prisma.invoiceItem.create({data:{invoiceId:invoice.id,description:'Synthetic lab',quantity:1,unitPrice:25,amount:25}});
   await scanRevenueGuardian(actor.id);
   assert.equal((await prisma.revenueAlert.findUniqueOrThrow({where:{id:alert.id}})).status,'RESOLVED');
   await prisma.invoice.delete({where:{id:invoice.id}});
@@ -28,6 +31,7 @@ async function main(){
  }finally{
   await prisma.revenueAlert.deleteMany({where:{sourceId:order.id}});
   await prisma.activityLog.deleteMany({where:{entityType:'RevenueGuardian',userId:actor.id,createdAt:{gte:patient.createdAt}}});
+  await prisma.invoice.deleteMany({where:{invoiceNumber:'LAB-'+order.id}});
   await prisma.labOrder.delete({where:{id:order.id}});await prisma.encounter.delete({where:{id:encounter.id}});await prisma.appointment.delete({where:{id:appt.id}});await prisma.labTest.delete({where:{id:test.id}});await prisma.patient.delete({where:{id:patient.id}});
  }
 }

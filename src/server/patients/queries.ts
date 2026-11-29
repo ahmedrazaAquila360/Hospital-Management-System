@@ -125,3 +125,9 @@ export async function getDentistOptions() {
   if (!role) return [];
   return prisma.user.findMany({ where: { roleId: role.id, status: "ACTIVE", branchMemberships: {some: {active: true}} }, orderBy: { name: "asc" } });
 }
+
+/** Editing needs demographics/history only; keep clinical/financial relations off the client form. */
+export async function getPatientForEditing(id:string){
+ const actor=await requireUser();
+ return prisma.patient.findUnique({where:{id,AND:[patientScope(actor)]},include:{medicalHistory:true}});
+}

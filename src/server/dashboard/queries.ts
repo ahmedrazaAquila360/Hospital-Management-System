@@ -1,4 +1,5 @@
 import "server-only";
+import {emergencyPatientCount} from "./emergency-census";
 import { requireUser } from "@/lib/auth/guard";
 import { patientScope } from "@/server/patients/access";
 import { can, requiresPatientAssignment } from "@/lib/permissions";
@@ -61,7 +62,7 @@ export async function getDashboardStats(selectedDay?: string, selectedZone?: str
     prisma.encounter.count({ where: { appointment: {is: visit}, appointmentId: { not: null }, checkedInAt: { gte: today0, lt: until } } }),
     prisma.admission.count({ where: { ...admission, dischargedAt: null, status: { notIn:["REQUESTED","CANCELLED"] } } }),
     can(actor,"ipd.view") ? prisma.bed.groupBy({ by: ["status"], _count: true }) : Promise.resolve([]),
-    prisma.appointment.findMany({ where: { ...visit, emergency: true, status: { in: ["CHECKED_IN","IN_PROGRESS"] } }, select: { patientId: true }, distinct: ["patientId"] }),
+    emergencyPatientCount(actor),
   ]);
 
   const outstandingPayments = outstandingInvoices.reduce((sum, inv) => {
@@ -70,7 +71,7 @@ export async function getDashboardStats(selectedDay?: string, selectedZone?: str
   }, 0);
 
   return {
-    emergencies: emergencies.length, opdVisits, admissions,
+    emergencies, opdVisits, admissions,
     occupied: beds.find(b => b.status === "OCCUPIED")?._count ?? 0,
     available: beds.find(b => b.status === "AVAILABLE")?._count ?? 0,
     bedCount: beds.reduce((sum,b) => sum+b._count,0),

@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { assertPermission, requireUser } from "@/lib/auth/guard";
 import { can } from "@/lib/permissions";
+import {recordExpense} from "./record";
 import { expenseSchema } from "@/lib/validations/expense";
 
 export type ExpenseFormState = { error?: string; success?: boolean };
@@ -24,25 +25,7 @@ export async function createExpenseAction(_prev: ExpenseFormState, formData: For
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Please fix the highlighted fields." };
   const data = parsed.data;
 
-  await prisma.expense.create({
-    data: {
-      title: data.title,
-      category: data.category,
-      amount: data.amount.toFixed(2),
-      date: new Date(data.date),
-      description: data.description || null,
-      addedById: user.id,
-    },
-  });
-
-  await prisma.activityLog.create({
-    data: {
-      userId: user.id,
-      action: "CREATE",
-      entityType: "Expense",
-      description: `${user.name} logged an expense: ${data.title} ($${data.amount.toFixed(2)}).`,
-    },
-  });
+  await recordExpense(data,user);
 
   revalidatePath("/expenses");
   return { success: true };

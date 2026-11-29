@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { UserPen } from "lucide-react";
 import { requirePermission } from "@/lib/auth/guard";
-import { getPatientById } from "@/server/patients/queries";
+import { getPatientForEditing } from "@/server/patients/queries";
 import { PatientForm } from "@/components/patients/patient-form";
 import { updatePatientAction } from "@/server/patients/actions";
 import { PageHeader } from "@/components/shared/page-header";
@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "Edit Patient" };
 export default async function EditPatientPage({ params }: { params: Promise<{ id: string }> }) {
   await requirePermission("patients.edit");
   const { id } = await params;
-  const patient = await getPatientById(id);
+  const patient = await getPatientForEditing(id);
   if (!patient) notFound();
 
   const boundAction = updatePatientAction.bind(null, id);

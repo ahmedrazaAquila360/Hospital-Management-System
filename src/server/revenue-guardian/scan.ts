@@ -31,13 +31,17 @@ export async function scanRevenueGuardian(actorId:string){
   candidates.push({rule:"DUPLICATE_TREATMENT_CHARGE",sourceId:group.treatmentId,patientId:lines[0]?.invoice.patientId??null,evidence:{invoiceItemIds:lines.map(l=>l.id),count:lines.length,calculation:"Sum of duplicate lines after the first"},impact:overage.gt(0)?overage:null,severity:"HIGH"});
  }
  for(const order of labs){
-  const exists=await prisma.invoice.findUnique({where:{invoiceNumber:"LAB-"+order.id},select:{id:true}});
+  if(order.price.lte(0))continue; // Free tests are not revenue leakage.
+  const patientId=order.encounter.appointment?.patientId??order.encounter.admission?.patientId;
+  const exists=patientId?await prisma.invoice.findFirst({where:{invoiceNumber:"LAB-"+order.id,patientId,voidedAt:null,items:{some:{quantity:{gt:0},amount:{equals:order.price}}}},select:{id:true}}):null;
   if(!exists)candidates.push({rule:"RELEASED_LAB_UNBILLED",sourceId:order.id,patientId:order.encounter.appointment?.patientId??order.encounter.admission?.patientId??null,evidence:{status:order.status,testId:order.testId,expectedSource:"LAB-"+order.id,price:money(order.price),calculation:"Released test price without a matching invoice"},impact:order.price,severity:"HIGH"});
  }
  for(const appt of appointments){
   const fee=appt.dentist.doctorProfile?.consultationFee;
   if(!fee||fee.lte(0))continue;
-  const exists=await prisma.invoice.findUnique({where:{invoiceNumber:"OPD-"+appt.id},select:{id:true}});
+  // Historical consultation fees are retained in invoice lines; do not reprice them
+  // from the current doctor fee. An empty/voided/wrong-patient header is not a charge.
+  const exists=await prisma.invoice.findFirst({where:{invoiceNumber:"OPD-"+appt.id,patientId:appt.patientId,voidedAt:null,items:{some:{quantity:{gt:0},amount:{gt:0}}}},select:{id:true}});
   if(!exists)candidates.push({rule:"COMPLETED_CONSULTATION_UNBILLED",sourceId:appt.id,patientId:appt.patientId,evidence:{expectedSource:"OPD-"+appt.id,configuredFee:money(fee)},impact:fee,severity:"HIGH"});
  }
  for(const fill of fills){
