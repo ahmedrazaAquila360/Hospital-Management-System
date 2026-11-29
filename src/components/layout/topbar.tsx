@@ -8,7 +8,7 @@ import { GlobalSearch } from "@/components/layout/global-search";
 import { NotificationBell } from "@/components/layout/notification-bell";
 import { UserMenu } from "@/components/layout/user-menu";
 import { NAV_ITEMS } from "@/lib/nav";
-import type { SessionUser } from "@/lib/permissions";
+import {can, type SessionUser} from "@/lib/permissions";
 
 function currentTitle(pathname: string) {
   const match = NAV_ITEMS.flatMap((item) => [item, ...(item.children ?? [])])
@@ -27,6 +27,7 @@ export function Topbar({ user }: { user: SessionUser }) {
   const pathname = usePathname();
   const title = currentTitle(pathname);
   const section = parentSection(title);
+  const searchScope = `${user.id}:${user.activeBranchId??""}:${[...user.permissions].sort().join(",")}`;
 
   // contain inline-size on <header>: a long page title (Appointments, Prescriptions…) otherwise
   // sets a minimum width that pushes the whole page into sideways scrolling on tablets.
@@ -54,8 +55,8 @@ export function Topbar({ user }: { user: SessionUser }) {
           <select name="branchId" aria-label="Active branch" defaultValue={user.activeBranchId} className="max-w-36 rounded-md border p-1 text-sm">{user.branches.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select>
           {user.branches.length > 1 && <button className="text-sm underline" type="submit">Switch</button>}
         </form>}
-        <GlobalSearch />
-        <NotificationBell />
+        <GlobalSearch key={searchScope} scopeKey={searchScope} />
+        {can(user,"notifications.view") && <NotificationBell key={`${user.id}:${user.activeBranchId??""}`} userId={user.id} branchId={user.activeBranchId} />}
         <div className="bg-border hidden h-8 w-px md:block" aria-hidden />
         <UserMenu user={user} />
       </div>

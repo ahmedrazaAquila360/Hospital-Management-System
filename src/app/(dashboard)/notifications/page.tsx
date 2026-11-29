@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { requireUser } from "@/lib/auth/guard";
+import { requirePermission } from "@/lib/auth/guard";
 import { getNotificationCounts, listNotificationsPage } from "@/server/notifications/queries";
 import { NotificationCenter, type NotificationItem, type NotificationTab } from "@/components/notifications/notification-center";
 import { ListFooter } from "@/components/shared/list-footer";
@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Notifications" };
 type SearchParams = Promise<{ category?: string; page?: string; perPage?: string }>;
 
 export default async function NotificationsPage({ searchParams }: { searchParams: SearchParams }) {
-  const user = await requireUser();
+  const user = await requirePermission("notifications.view");
   const params = await searchParams;
   const pageSize = parsePageSize(params.perPage);
   const counts = await getNotificationCounts(user.id);

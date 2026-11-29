@@ -58,7 +58,7 @@ export const NAV_ITEMS: NavItem[] = [
     permission: "patients.view",
     children: [
       { title: "All Patients", href: "/patients", icon: Users },
-      { title: "Add Patient", href: "/patients/new", icon: UserPlus },
+      { title: "Add Patient", href: "/patients/new", icon: UserPlus, permission: "patients.create" },
     ],
   },
   { title: "Appointments", href: "/appointments", icon: CalendarDays, permission: "appointments.view" },

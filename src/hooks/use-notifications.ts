@@ -8,9 +8,9 @@ export type NotificationsResponse = { notifications: Notification[]; unreadCount
 export const NOTIFICATIONS_QUERY_KEY = ["notifications"] as const;
 
 /** Latest notifications + unread count for the navbar bell and the sidebar badge (one shared query). */
-export function useNotificationsQuery() {
+export function useNotificationsQuery(userId: string, branchId: string | undefined) {
   return useQuery({
-    queryKey: NOTIFICATIONS_QUERY_KEY,
+    queryKey: [...NOTIFICATIONS_QUERY_KEY, userId, branchId],
     queryFn: async (): Promise<NotificationsResponse> => {
       const res = await fetch("/api/notifications");
       if (!res.ok) throw new Error("Failed to load notifications");

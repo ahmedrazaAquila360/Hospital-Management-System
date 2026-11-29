@@ -7,7 +7,7 @@ import {recordServiceCharge,postConsolidatedCharges,voidPendingServiceCharge} fr
 
 export const metadata={title:"Service charges"};
 export default async function ServiceCharges(){
- const actor=await requirePermission("billing.view");
+ const actor=await requirePermission("billing.create");
  const [patients,services,charges]=await Promise.all([
   can(actor,"billing.create")?prisma.patient.findMany({where:{archivedAt:null},select:{id:true,patientCode:true,fullName:true},orderBy:{fullName:"asc"},take:300}):Promise.resolve([]),
   prisma.service.findMany({where:{active:true},select:{id:true,name:true,price:true},orderBy:{name:"asc"}}),

@@ -94,7 +94,7 @@ export function AppSidebar({ user }: { user: SessionUser }) {
                           <span>{item.title}</span>
                         </Link>
                       </SidebarMenuButton>
-                      {item.href === "/notifications" && <UnreadBadge />}
+                      {item.href === "/notifications" && <UnreadBadge userId={user.id} branchId={user.activeBranchId} />}
                     </SidebarMenuItem>
                   );
                 }
@@ -162,8 +162,8 @@ export function AppSidebar({ user }: { user: SessionUser }) {
 }
 
 /** Unread count on the Notifications item; shares the bell's query, so both update together. */
-function UnreadBadge() {
-  const { data } = useNotificationsQuery();
+function UnreadBadge({userId,branchId}:{userId:string;branchId?:string}) {
+  const { data } = useNotificationsQuery(userId,branchId);
   const count = data?.unreadCount ?? 0;
   if (!count) return null;
   return (

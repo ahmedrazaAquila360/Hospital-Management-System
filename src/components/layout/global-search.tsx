@@ -31,7 +31,7 @@ const TYPE_LABEL: Record<SearchResult["type"], string> = {
   treatment: "Treatments",
 };
 
-export function GlobalSearch() {
+export function GlobalSearch({scopeKey}:{scopeKey:string}) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -48,7 +48,7 @@ export function GlobalSearch() {
   }, []);
 
   const { data, isFetching } = useQuery({
-    queryKey: ["global-search", query],
+    queryKey: ["global-search", scopeKey, query],
     queryFn: async (): Promise<{ results: SearchResult[] }> => {
       const res = await fetch(`/api/search?q=${encodeURIComponent(query)}`);
       if (!res.ok) throw new Error("Search failed");

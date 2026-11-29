@@ -14,10 +14,10 @@ import {
 import { Separator } from "@/components/ui/separator";
 import { markNotificationsRead, useNotificationsQuery, useRefreshNotificationBadge } from "@/hooks/use-notifications";
 
-export function NotificationBell() {
+export function NotificationBell({userId,branchId}:{userId:string;branchId?:string}) {
   const router = useRouter();
   const pathname = usePathname();
-  const { data } = useNotificationsQuery();
+  const { data } = useNotificationsQuery(userId,branchId);
   const refreshBadge = useRefreshNotificationBadge();
   const unreadCount = data?.unreadCount ?? 0;
 
