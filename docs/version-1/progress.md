@@ -95,3 +95,14 @@ Final increment verification: **35/35** guarded test files passed; production bu
 - [x] Encrypted backup/restore rehearsal matched all **60** public table counts. Real staging database/document recovery and approved RPO/RTO are still pending.
 
 Remaining external gates: real runtime/migration/backup/restore URLs, hosting/domain/secrets, live private R2/CORS verification and legacy-object migration where needed, scheduler/monitoring activation, actual browser/mobile/queue devices and physical printers/barcodes, actual formulary review, named hospital reviewers and formal policy/clinical/operations/regulatory approval. No live migration or activation has occurred. **NO-GO for live patient care; synthetic staging evaluation only.**
+
+## Full local module verification — 2026-11-30
+
+- [x] Ran the expanded guarded regression suite: **44/44** test files passed. Added emergency-census, expense and navigation coverage; navigation checks 35 routes across all 12 built-in roles plus 20 detail/print pages (**440 page checks**) and notification GET/PATCH authorization (**24 API checks**).
+- [x] Repaired dedicated-emergency dashboard census, empty-invoice Guardian reconciliation, populated follow-up accessibility, notification page/API/action permission enforcement, notification/search cache scoping, service-charge/Add Patient navigation access consistency, precise/local-date/atomic expense audit recording and patient-edit serialization overfetch.
+- [x] Inspected the dashboard, connected OPD consultation and permissions UI through native Chrome. These observations do not certify mobile, all dental interactions or all browser form mutations.
+- [x] Recorded actual remaining requirements in `module-verification-2026-11-30.md`; marked the initial audit as historical. Local implementation is not equivalent to full V1 or production completion.
+- [ ] Replay protection on service-charge entry; full financial/tax/price-list policy configuration; encounter/admission-level consolidation/non-bed charging; remaining dashboard/Guardian configuration coverage; generic product scope where required.
+- [ ] Full browser/device/form acceptance and the previously documented deployment, live storage, scheduling, recovery, formulary and hospital approval gates.
+
+No migration was added in this verification. Existing UI structure and test credentials remain. Isolated synthetic testing remains supported; live patient-care production remains **NO-GO**.

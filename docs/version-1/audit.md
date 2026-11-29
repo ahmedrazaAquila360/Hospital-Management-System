@@ -1,5 +1,7 @@
 # Version 1 consolidated audit and execution checklist
 
+> Historical baseline audit. For current implementation, test evidence and remaining gaps, use [the 2026-11-30 module verification](module-verification-2026-11-30.md). The initial statuses below are not current completion claims.
+
 Baseline: `main` commit `0a78162`; implementation branch `version-1`. Existing divergent local Dental Hub branch preserved as `preserved-version-1-4db1d48` without publishing its history. No application changes preceded this audit.
 
 Status terminology: COMPLETE means the bounded implemented capability has code and recorded regression evidence, not clinical-release approval. PARTIAL includes incomplete acceptance coverage. MISSING is based on route/model/service searches, not feature-name assumptions. Effort: S = localized change/verification, M = several connected layers, L = cross-module work, External = operator/environment dependency; these are not calendar estimates. V2 rows are inventory/parity facts, not launch requirements.

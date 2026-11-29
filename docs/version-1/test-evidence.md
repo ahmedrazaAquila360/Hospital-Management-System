@@ -127,3 +127,19 @@ The page-access suite now additionally verifies administrator access to the pilo
 Production build, TypeScript validation, targeted ESLint and whitespace checks passed. The encrypted rehearsal restored an isolated temporary database and matched all **60** public table counts. A live NLM technical smoke sample resolved three medicine identities and exercised basic exact allergy-text and duplicate-ingredient warning paths. The sample is not an approved hospital formulary, interaction service or clinical safety validation. See [NLM RxNav APIs](https://www.lhncbc.nlm.nih.gov/RxNav/APIs/index.html) and [NLM's service limitations](https://www.lhncbc.nlm.nih.gov/RxNav/information/FAQs.html).
 
 Private local evidence: `/tmp/hospital-v1-regression.log`, `/tmp/hospital-v1-current-run.log`, `/tmp/hospital-v1-current-build.log`, `/tmp/hospital-v1-current-recovery.log`, `/tmp/hospital-medication-terminology.json`. No real R2/deployment secrets or staging database were available. Browser host access was unavailable; physical printer/barcode/display results, actual deployment recovery and hospital sign-off remain unverified. **NO-GO for live patient care.**
+
+## Full module verification refresh — 2026-11-30
+
+**44/44** guarded test files passed after the verification repairs. New suites:
+
+- `dashboard-emergency.test.ts`: active dedicated emergency cases, legacy flagged appointments, patient deduplication, closed-case exclusion, assignment permissions and branch isolation.
+- `expenses.test.ts`: unauthorized/invalid date/invalid precision/out-of-range amount denial; precise record amount; hospital-local calendar day; linked audit actor/currency/context.
+- `module-navigation.test.ts`: actual navigation metadata, 35 routes across 12 built-in roles, 20 representative detail/form/print routes (**440 HTTP page checks**) plus notification GET/PATCH authorization and own-record checks (**24 API requests**). It understands Next.js streamed redirect metadata and rejects unauthorized patient content, serialized password hashes and known server/client serialization warnings.
+
+The accessibility suite now creates a real temporary follow-up row so populated controls are checked. The Guardian regression first reproduced an incorrect reconciliation against an empty invoice header; it now requires a matching posted charge line before resolution. Expense records and audit entries use one transaction. Notification permission enforcement covers the page, API and read actions; notification and global-search cache keys include user/branch scope, with search also distinguishing effective permissions.
+
+Native Chrome inspection covered dashboard/OPD/permission rendering. It does not prove every form mutation, browser account-switching cache behavior, WebGL/dental interaction, small-screen layout or physical output. No clinical or regulatory acceptance is inferred. The current module-by-module scope and remaining implementation gaps are in [the verification report](module-verification-2026-11-30.md).
+
+Evidence: `/tmp/hospital-module-final-regression.log`, `/tmp/hospital-v1-regression.log`, `/tmp/hospital-module-navigation-final.log`, `/tmp/hospital-module-build.log`, `/tmp/hospital-module-types.log`, `/tmp/hospital-module-lint.log`. The baseline 41-suite run initially found the populated follow-up label defect (40/41); subsequent final expanded regression passed. No production DB, R2 credentials or real hospital policies were used.
+
+The final production build, TypeScript, targeted lint and whitespace checks passed. The development server was restarted after the build. No schema migration was introduced.
