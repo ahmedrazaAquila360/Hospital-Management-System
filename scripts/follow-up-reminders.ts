@@ -1,13 +1,5 @@
-import "dotenv/config";
-import {basePrisma} from "../src/lib/prisma-base";
-import {withBranch} from "../src/lib/prisma";
-import {processDueFollowUpReminders} from "../src/server/follow-ups/reminder-job";
-
-async function main(){
- const branches=await basePrisma.branch.findMany({select:{id:true}});
- for(const branch of branches){
-  const sent=await withBranch(branch.id,processDueFollowUpReminders);
-  console.log(`${branch.id}: ${sent} internal reminder(s)`);
- }
-}
-main().finally(()=>basePrisma.$disconnect());
+import 'dotenv/config';
+import {basePrisma} from '../src/lib/prisma-base';
+import {runFollowUpJobs} from '../src/server/operations/follow-up-runner';
+async function main(){const result=await runFollowUpJobs();for(const branch of result.results)console.log(`${branch.branchId}: ${branch.ok?'success':'FAILED'} · ${branch.sent} internal reminder(s) · outcome ${branch.outcomeRecorded?'recorded':'unavailable'}`);if(!result.ok)process.exitCode=1;}
+main().catch(()=>{console.error('Follow-up reminder job failed. Check restricted deployment diagnostics.');process.exitCode=1}).finally(()=>basePrisma.$disconnect());

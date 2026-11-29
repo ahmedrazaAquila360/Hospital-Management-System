@@ -12,7 +12,10 @@
     "model:build": "tsx scripts/build-bodyparts3d-dentition.mts",
     "model:render-fallback": "node scripts/render-dentition-fallback.mjs",
     "model:build-mouth": "tsx scripts/build-realistic-mouth.mts",
-    "test:hospital": "tsx scripts/run-hospital-tests.ts"
+    "test:hospital": "tsx scripts/run-hospital-tests.ts",
+    "deployment:preflight": "tsx scripts/deployment-preflight.ts",
+    "deployment:database": "NODE_OPTIONS=--conditions=react-server tsx scripts/verify-deployment-database.ts",
+    "medication:verify": "NODE_OPTIONS=--conditions=react-server tsx scripts/verify-medication-terminology.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1157.0",

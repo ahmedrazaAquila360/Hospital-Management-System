@@ -1,7 +1,11 @@
 import "dotenv/config";
 import path from "node:path";
 import {readFile} from "node:fs/promises";
-import {basePrisma as prisma} from "../src/lib/prisma-base";
+import {PrismaClient} from "../src/generated/prisma/client";
+import {PrismaPg} from "@prisma/adapter-pg";
+const source=process.env.HOSPITAL_MIGRATION_DATABASE_URL||process.env.HOSPITAL_DATABASE_URL;
+if(!source)throw new Error("Configure a dedicated hospital maintenance database credential.");
+const prisma=new PrismaClient({adapter:new PrismaPg({connectionString:source}),log:[]});
 import {saveUploadedFile, MAX_UPLOAD_BYTES} from "../src/lib/storage";
 async function main() {
  const rows=await prisma.document.findMany({where:{NOT:{OR:[{fileUrl:{startsWith:'private:'}},{fileUrl:{startsWith:'r2:'}}]}},select:{id:true,fileUrl:true,mimeType:true,branchId:true}});

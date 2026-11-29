@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {deploymentPreflight} from '../src/lib/deployment/preflight';
+const env={HOSPITAL_DEPLOYMENT_STAGE:'production',HOSPITAL_BACKUP_DATABASE_URL:'postgresql://backup:synthetic@database.example.test/hospital?sslmode=verify-full',HOSPITAL_DATABASE_URL:'postgresql://app:synthetic@database.example.test/hospital?sslmode=verify-full',HOSPITAL_RESTORE_DATABASE_URL:'postgresql://app:synthetic@database.example.test/staging?sslmode=verify-full',HOSPITAL_APP_ORIGIN:'https://hospital.example.test',HOSPITAL_AUTH_HMAC_KEY:'a'.repeat(64),HOSPITAL_WAITING_BOARD_KEY:'b'.repeat(64),HOSPITAL_JOB_TOKEN:'c'.repeat(64),HOSPITAL_R2_ACCOUNT_ID:'synthetic-account',HOSPITAL_R2_ACCESS_KEY_ID:'synthetic-access',HOSPITAL_R2_SECRET_ACCESS_KEY:'synthetic-r2-secret',HOSPITAL_R2_BUCKET:'synthetic-private',HOSPITAL_BACKUP_KEY:Buffer.alloc(32,1).toString('base64'),HOSPITAL_BACKUP_DIR:'/private/hospital-backups'};
+assert.equal(deploymentPreflight(env,'/app').configurationValid,true);assert.equal(deploymentPreflight(env).releaseApproved,false);
+assert.equal(deploymentPreflight({...env,HOSPITAL_RESTORE_DATABASE_URL:env.HOSPITAL_DATABASE_URL}).configurationValid,false);
+assert.equal(deploymentPreflight({...env,HOSPITAL_DATABASE_URL:'postgresql://user:password@localhost/hospital_management_mvp'}).configurationValid,false);
+assert.equal(deploymentPreflight({...env,HOSPITAL_JOB_TOKEN:env.HOSPITAL_AUTH_HMAC_KEY}).configurationValid,false);
+assert.equal(deploymentPreflight({...env,HOSPITAL_BACKUP_DIR:'/app/public/backups'},'/app').configurationValid,false);
+assert.equal(deploymentPreflight({...env,HOSPITAL_APP_ORIGIN:'https://hospital.example.test/'}).configurationValid,false);
+assert.equal(deploymentPreflight({...env,HOSPITAL_DEMO_PASSWORD:'synthetic'}).configurationValid,false);
+assert.equal(deploymentPreflight({}).configurationValid,false);
+const output=JSON.stringify(deploymentPreflight(env));for(const value of Object.entries(env).filter(([k])=>k!=='HOSPITAL_DEPLOYMENT_STAGE').map(([,v])=>v))assert(!output.includes(value),'Reports must not expose actual configuration values.');
+console.log('Deployment preflight passed: missing/insecure configuration, restore isolation, secret separation, private backup path and redacted reporting. Approval is never inferred.');

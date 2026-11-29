@@ -10,6 +10,6 @@ export default defineConfig({
     seed: "tsx prisma/hospital-seed.ts",
   },
   datasource: {
-    url: process.env["HOSPITAL_DATABASE_URL"],
+    url: process.env["HOSPITAL_MIGRATION_DATABASE_URL"] || process.env["HOSPITAL_DATABASE_URL"],
   },
 });
