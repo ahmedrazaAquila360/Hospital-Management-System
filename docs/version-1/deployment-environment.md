@@ -6,7 +6,10 @@ Use a dedicated hospital database. Keep the original Dental Hub database unchang
 
 | Variable | Purpose | Required |
 |---|---|---|
-| `HOSPITAL_DATABASE_URL` | Dedicated PostgreSQL connection, including provider SSL settings | Yes |
+| `HOSPITAL_DATABASE_URL` | Restricted application PostgreSQL LOGIN, including provider SSL settings | Application |
+| `HOSPITAL_MIGRATION_DATABASE_URL` | Dedicated database owner/migration connection; Prisma CLI only | Migration runner |
+| `HOSPITAL_BACKUP_DATABASE_URL` | Full-database backup credential for the same hospital DB, with RLS-safe snapshot access | Backup runner |
+| `HOSPITAL_DEPLOYMENT_STAGE` | `production` for live-intent release; `staging` only for non-live synthetic validation | Explicit deployment setting |
 | `HOSPITAL_AUTH_HMAC_KEY` | Random secret, at least 32 random bytes, for hashed login throttle identities | Yes for production |
 | `HOSPITAL_APP_ORIGIN` | Exact HTTPS origin, without a trailing slash or path | For live storage verification |
 | `HOSPITAL_WAITING_BOARD_KEY` | Separate random secret, at least 32 characters; signs branch display links | For branch lobby displays |
@@ -43,7 +46,7 @@ pnpm exec tsx scripts/hospital-backup.ts backup
 pnpm exec tsx scripts/hospital-backup.ts restore /private/path/backup.hmsbak
 ```
 
-Restore refuses a nonempty target database. It does not overwrite existing records. Backup files use authenticated encryption; an incorrect key or tampered file fails decryption. Protect and separately escrow the key: losing it prevents recovery. The script requires PostgreSQL tools and the `hospital_branch_runtime` role on the restore server; preserve role grants and policies. Back up private documents/R2 objects and configuration separately. A database backup alone does not restore documents.
+Restore refuses a nonempty target database. It does not overwrite existing records. Backup files use authenticated encryption; an incorrect key or tampered file fails decryption. Protect and separately escrow the key: losing it prevents recovery. The script requires PostgreSQL tools and both `hospital_branch_runtime` and `hospital_auth_runtime` NOLOGIN roles on the restore server; preserve role grants and policies. Back up private documents/R2 objects and configuration separately. A database backup alone does not restore documents.
 
 Schedule encrypted backups using the deployment scheduler only after retention, RPO, RTO, location and access owners are approved. No unapproved retention policy or automatic deletion is enabled. Monitor the scheduler exit status and backup age. Test actual recovery duration and document storage restoration in staging before production approval. The current backup implementation stages a custom-format database dump privately and encrypts it; memory/disk sizing must be validated against the deployment dataset.
 
@@ -70,3 +73,15 @@ RUN_HOSPITAL_TRANSACTION_TESTS=1 HOSPITAL_TEST_ORIGIN=http://localhost:3179 pnpm
 The runner refuses production mode, a database other than the dedicated synthetic `hospital_management_mvp`, and a nonlocal HTTP target. Tests create and clean synthetic records; the PDF test temporarily switches the synthetic hospital currency to PKR and restores it. Do not run concurrent writers during a backup rehearsal or this configuration test.
 
 PDF samples are created under `/tmp/pdfs/hospital-v1`. For additional content/bounds/raster checks, use an isolated Python environment with PyMuPDF and run `python scripts/verify-pdf-samples.py`. The checks validate currency, all medicine rows, page references, repeated void marks and text bounds. Inspect the generated PNGs and test actual hospital printers separately.
+
+## Credential separation and preflight
+
+Do not put migration-owner, backup or restore credentials in the web application's hosting secrets. The application needs only its restricted runtime URL; migration and maintenance runners use their own connection. `prisma.config.ts` selects `HOSPITAL_MIGRATION_DATABASE_URL` when present and falls back to the runtime URL for existing development setups. The full-database backup runner requires `HOSPITAL_BACKUP_DATABASE_URL` in production so a branch-scoped application account cannot silently create an incomplete snapshot.
+
+Migrations create two NOLOGIN capability roles. On a dedicated hospital PostgreSQL database, the database operator should provision a separate LOGIN with INHERIT, NOSUPERUSER, NOBYPASSRLS, NOCREATEDB and NOCREATEROLE, grant CONNECT, and grant `hospital_auth_runtime` plus `hospital_branch_runtime`. Do not make the LOGIN a table owner or grant the auth role to the branch role. The auth capability reads account/session/membership metadata; clinical transactions explicitly switch to the branch role. Database ownership, schema creation and migration-history modification are denied to the runtime. Hospital-wide duplicate matching and MRN enrollment use narrowly scoped security-definer functions rather than global patient SELECT privileges. Review these functions and role grants with the deployment database operator.
+
+Run `pnpm deployment:preflight` in the deployment validation runner. It checks required settings, separate secrets, PostgreSQL/TLS declarations, private backup paths and isolated restore targets without printing secret values. Production preflight requires `HOSPITAL_DEPLOYMENT_STAGE=production`. Run `pnpm deployment:database` against the actual restricted runtime connection after migrations. This read-only audit checks runtime privileges, role separation, branch RLS, applied migration names and legacy public-document counts. Neither report grants release approval. The development owner connection deliberately fails the least-privilege deployment audit.
+
+`NODE_ENV=production` defaults to approval enforcement. An explicit `HOSPITAL_DEPLOYMENT_STAGE=staging` permits non-live synthetic validation without hospital approvals; **never use that setting for patient care**. Current clinical/financial policy decisions plus overall pilot authorization are required at protected mutation boundaries in production. A changed acceptance configuration, inactive reviewer/device or stale evidence invalidates authorization. Approval recording itself does not automatically activate triage categories. Use the explicit activation action after authorized review. Production Revenue Guardian threshold checks require current Guardian and overall approvals; deterministic unbilled/unauthorized-record checks remain available.
+
+The operator must still supply the hosting provider, exact application domain, scheduler/monitoring owner and backup storage location. No hosted job, external failure notification, live R2 probe or production migration has been performed without these settings.

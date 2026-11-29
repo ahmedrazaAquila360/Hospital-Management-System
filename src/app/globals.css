@@ -388,7 +388,7 @@
   [data-slot="sidebar"],
   [data-slot="sidebar-gap"],
   [data-slot="sidebar-rail"],
-  header {
+  header:not([data-print-document-header]) {
     display: none !important;
   }
   [data-slot="sidebar-inset"] {

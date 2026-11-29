@@ -108,3 +108,22 @@ The guarded `pnpm test:hospital` run passed **35/35 test files**, including `con
 - Samples and rendered PNGs are temporary synthetic QA artifacts under `/tmp/pdfs/hospital-v1`; raw suite output is `/tmp/hospital-v1-regression.log`.
 
 The receipt-aware encrypted restore rehearsal also passed: **56** public table counts matched in the isolated restored database, including runtime access to the new receipt table. Temporary restore database and files were removed. The final TypeScript check passed after the last display-only void-status adjustment.
+
+## Latest pilot/deployment-control verification — 2026-11-30
+
+The guarded synthetic regression run passes **41/41 test files**, including the original 35 suites and these six additions:
+
+| Added test | Verified behavior |
+|---|---|
+| `deployment-preflight.test.ts` | Missing/insecure settings, isolated restore target, separate secrets, private backup path, redacted reports; no inferred release approval. |
+| `operation-job.test.ts` | Per-branch failure isolation, successful unaffected branches, internal admin failure notification, incident deduplication and recovery/new incident. |
+| `runtime-privileges.test.ts` | Actual temporary nonowner LOGIN; auth/session metadata, scoped clinical reads, exact duplicate boolean/enrollment helpers, denied DDL/clinical-history deletion/migration-history edits; read-only deployment audit passes under restricted credentials. |
+| `pilot-acceptance.test.ts` | Awaiting defaults, idempotent coverage, custom-role and branch isolation, reviewer identity/date/evidence checks, required device details, concurrent decision rejection, complete synthetic authorization and audited invalidation; production appointment/deposit paths reject awaiting policies. |
+| `print-document-headers.test.ts` | Real authenticated receipt/statement/shift-report HTML preserves branded print headers and one main landmark; compiled print CSS has no blanket header suppression. |
+| `rendered-accessibility.test.ts` | Real HTTP-rendered HTML on 13 screens checks language, image alternatives and named native controls. This is not a browser accessibility or responsive-device certification. |
+
+The page-access suite now additionally verifies administrator access to the pilot register and denial for cashier, nurse, laboratory technician and pharmacist roles. Synthetic tests grant no real hospital approvals; fixtures and temporary restricted database LOGINs are removed afterward.
+
+Production build, TypeScript validation, targeted ESLint and whitespace checks passed. The encrypted rehearsal restored an isolated temporary database and matched all **60** public table counts. A live NLM technical smoke sample resolved three medicine identities and exercised basic exact allergy-text and duplicate-ingredient warning paths. The sample is not an approved hospital formulary, interaction service or clinical safety validation. See [NLM RxNav APIs](https://www.lhncbc.nlm.nih.gov/RxNav/APIs/index.html) and [NLM's service limitations](https://www.lhncbc.nlm.nih.gov/RxNav/information/FAQs.html).
+
+Private local evidence: `/tmp/hospital-v1-regression.log`, `/tmp/hospital-v1-current-run.log`, `/tmp/hospital-v1-current-build.log`, `/tmp/hospital-v1-current-recovery.log`, `/tmp/hospital-medication-terminology.json`. No real R2/deployment secrets or staging database were available. Browser host access was unavailable; physical printer/barcode/display results, actual deployment recovery and hospital sign-off remain unverified. **NO-GO for live patient care.**

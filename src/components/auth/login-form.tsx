@@ -52,7 +52,7 @@ export function LoginForm() {
       <form action={formAction} onSubmit={submitWithoutReset(formAction)} noValidate>
         <FieldGroup>
           {state.error && (
-            <div className="border-destructive/30 bg-destructive/5 text-destructive flex items-center gap-2 rounded-lg border px-3 py-2 text-sm">
+            <div role="alert" className="border-destructive/30 bg-destructive/5 text-destructive flex items-center gap-2 rounded-lg border px-3 py-2 text-sm">
               <AlertCircle className="size-4 shrink-0" />
               {state.error}
             </div>
@@ -67,9 +67,10 @@ export function LoginForm() {
               autoComplete="email"
               placeholder="you@hospital.org"
               aria-invalid={Boolean(state.fieldErrors?.email)}
+              aria-describedby={state.fieldErrors?.email ? "email-error" : undefined}
               required
             />
-            <FieldError>{state.fieldErrors?.email}</FieldError>
+            <FieldError id="email-error">{state.fieldErrors?.email}</FieldError>
           </Field>
 
           <Field data-invalid={Boolean(state.fieldErrors?.password)}>
@@ -87,19 +88,22 @@ export function LoginForm() {
                 autoComplete="current-password"
                 placeholder="••••••••"
                 aria-invalid={Boolean(state.fieldErrors?.password)}
+                aria-describedby={state.fieldErrors?.password ? "password-error" : undefined}
                 required
                 className="pr-10"
               />
               <button
                 type="button"
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                aria-pressed={showPassword}
+                aria-controls="password"
                 onClick={() => setShowPassword((v) => !v)}
-                className="text-muted-foreground hover:text-foreground absolute inset-y-0 right-0 flex w-10 items-center justify-center"
-                tabIndex={-1}
+                className="text-muted-foreground hover:text-foreground focus-visible:ring-ring absolute inset-y-0 right-0 flex w-10 items-center justify-center focus-visible:ring-2 focus-visible:outline-none"
               >
                 {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
               </button>
             </div>
-            <FieldError>{state.fieldErrors?.password}</FieldError>
+            <FieldError id="password-error">{state.fieldErrors?.password}</FieldError>
           </Field>
 
           <Field orientation="horizontal">

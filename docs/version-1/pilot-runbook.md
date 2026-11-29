@@ -40,3 +40,7 @@ For recovery, preserve the failed system and logs, restore the encrypted backup 
 - Stock ledger starts with labelled opening balances; earlier activity remains in existing audit history. Supplier financial settlement is separate from physical purchase returns.
 - No approved triage framework, financial thresholds, backup retention or recovery target is supplied.
 - In-app guides and technical tests do not constitute clinical, operational or regulatory approval.
+
+## Configurable acceptance register
+
+Use Administration → Pilot acceptance (`/pilot-acceptance`) to configure real reviewers, departmental responsibilities, support/escalation contacts and intended printer/barcode/display devices. Follow [the register procedure](pilot-acceptance-register.md). Initialize headings only, enter actual policies and evidence, obtain assigned reviewer decisions and record overall authorization. Policies remain Awaiting Operator Approval until formally reviewed. Register approval does not replace deployment, actual recovery or clinical validation evidence. Check [the deployment environment guide](deployment-environment.md) for the exact credential keys and runner separation.

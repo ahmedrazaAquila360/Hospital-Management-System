@@ -20,3 +20,15 @@ The new stock ledger begins at its activation balance. It does not reconstruct e
 ## Additional receipt migration
 
 `20261126000500_pharmacy_receipts` adds immutable, branch-scoped purchase receipts with a unique submission ID, request fingerprint, batch reference, quantity, supplier snapshot, purchase value and actor. Receiving writes the receipt, stock movement and audit atomically. No existing batch or patient records are removed; no historical receipts are fabricated. Earlier receiving activity remains in the stock ledger. Restart application processes after Prisma generation so they load the new model. The development database now has 42 migrations.
+
+## Runtime isolation and pilot register migrations
+
+| Migration | Effect |
+|---|---|
+| `20261127000100_auth_runtime_privileges` | Separate NOLOGIN authentication capability; narrow central duplicate/enrollment functions; public schema CREATE revoked from PUBLIC in the dedicated hospital database. |
+| `20261127000200_migration_history_privileges` | Runtime roles cannot edit migration history or read migration engine logs; only migration names/status columns are readable by auth runtime. |
+| `20261127000300_pilot_acceptance` | Four branch-scoped register tables, approval status enum, indexes, link validation, RLS and pilot view/manage/review permissions. No reviewer, policy, device or approval data is fabricated. Runtime retains register records without DELETE privileges. |
+
+These three migrations were applied only to the synthetic database; the development schema now has 45 migrations and 60 public tables including migration history. Restart application processes after Prisma generation. Deployment requires a migration owner capable of creating roles/functions and policies; a separate restricted application LOGIN must inherit both capability roles. Keep migration, backup and restore connections outside web runtime secrets. Review schema-wide CREATE revocation before applying in the dedicated hospital database; do not run these migrations on a shared original Dental Hub database.
+
+Recovery remains additive-schema backup/restore rather than destructive down migrations. The updated encrypted synthetic rehearsal restored all 60 table counts into a uniquely named temporary database. It does not verify actual deployment storage or approved recovery objectives.
