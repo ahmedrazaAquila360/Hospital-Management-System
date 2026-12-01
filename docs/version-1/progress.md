@@ -106,3 +106,18 @@ Remaining external gates: real runtime/migration/backup/restore URLs, hosting/do
 - [ ] Full browser/device/form acceptance and the previously documented deployment, live storage, scheduling, recovery, formulary and hospital approval gates.
 
 No migration was added in this verification. Existing UI structure and test credentials remain. Isolated synthetic testing remains supported; live patient-care production remains **NO-GO**.
+
+## Remaining local implementation — 2026-12-02
+
+- [x] Added transactional service-entry replay protection, captured price/tax snapshots and cross-patient encounter checks. Concurrent request/reposting and cross-branch price/invoice visibility tests pass.
+- [x] Added audited financial configuration for explicit role amount/percentage limits, service tax codes/price lists, stock threshold, print notice and opt-in consolidation. Current financial and overall approval are required for nonadministrator discretion. Locked cumulative-discount and refund retry/limit tests pass; unapproved hospital policies remain Awaiting Operator Approval.
+- [x] Connected one invoice per new opted-in OPD/IPD encounter across actual consultation, laboratory, pharmacy, consumable, service, deposit, bed/transfer/discharge and return transactions. Existing encounters retain separate invoices. Final payments and category collections reconcile in the connected test.
+- [x] Added registered-patient consumable sales/returns using existing batch/receipt/ledger infrastructure; expired/negative stock, wrong product kind, changed-request replay and original sale-history edits are blocked. Authorized returns pass after narrowing database UPDATE grants.
+- [x] Added permission-scoped persisted operational KPIs and per-rule Guardian controls, source-aware reconciliation and product/discharge checks. Enable/threshold/severity, reopening, deduplication and posted-line resolution tests pass.
+- [x] Added a plain-text print notice to existing branded documents; six generated PDF pages rendered and visually reviewed, with text/bounds/currency/medicine continuity checks.
+- [x] Guarded regression **47/47 test files passed**, including **452 page checks** across 36 navigation routes/12 roles plus representative details, and 24 notification API checks. Final targeted checks also verify the new history grant, database patient-context trigger and 15-screen rendered accessibility coverage. Production build, TypeScript, targeted lint and whitespace checks pass.
+- [x] Applied two additive migrations only to the local synthetic database: **47 migration records, 63 public tables**. Encrypted isolated recovery rehearsal matches all 63 table counts and checks new-table runtime reads. No original Dental Hub database or production migration was touched.
+- [ ] Complete actual browser/mobile/dental/keyboard, physical printer/barcode/queue-device and hospital-operated acceptance.
+- [ ] Configure/validate real hosting, secrets, private R2, schedules, monitoring and staging DB/document recovery when deployment begins; obtain approved retention/RPO/RTO, formulary review and hospital policy/clinical/operations/regulatory sign-off.
+
+Current bounded behavior, evidence and limitations are in `completion-2026-12-02.md`. Production activation remains blocked by current approval gates. **GO for isolated synthetic local testing; NO-GO for live patient care.**

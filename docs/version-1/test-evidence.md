@@ -143,3 +143,17 @@ Native Chrome inspection covered dashboard/OPD/permission rendering. It does not
 Evidence: `/tmp/hospital-module-final-regression.log`, `/tmp/hospital-v1-regression.log`, `/tmp/hospital-module-navigation-final.log`, `/tmp/hospital-module-build.log`, `/tmp/hospital-module-types.log`, `/tmp/hospital-module-lint.log`. The baseline 41-suite run initially found the populated follow-up label defect (40/41); subsequent final expanded regression passed. No production DB, R2 credentials or real hospital policies were used.
 
 The final production build, TypeScript, targeted lint and whitespace checks passed. The development server was restarted after the build. No schema migration was introduced.
+
+## Completion increment — 2026-12-02
+
+The guarded full run passed **47/47 test files** on the dedicated local database. Three added suites cover service-entry replay, connected consolidated encounters and operational dashboard/Guardian configuration. Pilot acceptance coverage now includes current approved role limits, denied over-limit/permission attempts, cumulative split-discount concurrency and exact refund replay after a changed net-payment balance. No real hospital approvals were recorded.
+
+The navigation suite now reads **36 routes across 12 roles**, plus representative details/prints: **452 HTTP page checks** and **24 notification API checks**. These are server-rendering/access checks, not complete form/device acceptance. The final targeted rendered-accessibility run checks **15 screens**, adding financial configuration and service-charge forms. Final targeted connected and replay tests also verify the narrowed consumable-history privilege, allowed returns, branch-scoped price/invoice reads and raw database patient/encounter mismatch denial.
+
+`pnpm build` (Prisma generation + Next webpack build), `pnpm exec tsc --noEmit`, lint of changed/new TypeScript files and `git diff --check` pass. The final limited history grant and schema relation alignment were followed by targeted verification and a new build; the full 47-file run preceded that narrow permission-only migration.
+
+`tests/pdf-output.test.mts` generates invoice, voided invoice and 20-item prescription samples with a synthetic configured print notice. `scripts/verify-pdf-samples.py` passes notice/currency/page-number/bounds/void/row-continuity checks for all six pages; all six were rendered and visually inspected. This does not verify actual hospital printers or paper settings.
+
+Encrypted backup/restore rehearsal after both new migrations passed: **63 public table counts match** in an isolated temporary database, with branch/auth runtime read checks including PriceList, PriceListItem and StockSale. The source was not reset; the temporary restore was removed. This is synthetic database recovery only, not staging object recovery or an approved RPO/RTO measurement.
+
+No new production secrets/services were required. The main branch's 15 pilot register items still show **Awaiting Operator Approval**, financial configuration is unpopulated until explicitly configured by the administrator, and all temporary synthetic test branches were cleaned up. Local login endpoint returns 200 after server restart; existing demo credentials are retained.

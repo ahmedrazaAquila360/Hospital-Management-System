@@ -2,6 +2,8 @@
 
 Hospital ERP development workspace based on DentalHub. See [implementation status and architecture](docs/hospital-mvp.md) for module coverage and open acceptance work.
 
+Latest V1 local verification and remaining launch gates: [completion record](docs/version-1/completion-2026-12-02.md). Synthetic local testing is supported; live patient-care release awaits deployment, device and hospital approval gates.
+
 ## Tech Stack
 
 - **Framework:** Next.js 16 (App Router, Turbopack), React 19, TypeScript (strict)

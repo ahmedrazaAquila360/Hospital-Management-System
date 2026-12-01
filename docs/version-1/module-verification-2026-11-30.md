@@ -1,5 +1,7 @@
 # Hospital V1 module verification — 2026-11-30
 
+**Historical assessment:** the bounded implementation gaps below were addressed in [the 2026-12-02 completion increment](completion-2026-12-02.md). Unverified device, browser and external release gates remain open.
+
 Assessment: **V1 is not fully complete against every launch requirement.** Connected local workflows are implemented and tested, but several configuration/reporting/billing requirements and acceptance gates remain partial. Earlier shorthand describing all core modules as functionally implemented did not establish complete feature coverage. This report supersedes the status columns of the initial `audit.md`; that file is retained as the historical baseline.
 
 Only the dedicated local synthetic `hospital_management_mvp` database was used. The original Dental Hub database, public website and production environments were not modified. No policy approvals were fabricated. No schema migration is required for these repairs.

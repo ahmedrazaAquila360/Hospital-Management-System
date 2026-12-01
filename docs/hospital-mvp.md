@@ -1,5 +1,7 @@
 # Hospital MVP implementation record
 
+This is a chronological implementation record. See [the current local completion increment](version-1/completion-2026-12-02.md) for the later billing/configuration/dashboard/Guardian repairs and the remaining launch gates.
+
 The baseline is the six-page DentalHub feature inventory dated November 20, 2026, checked against the App Router routes, server actions, permission catalog and PostgreSQL schema. This repository uses the existing staff shell and shared components. The local hospital database starts from the existing migration chain and has its own database URL and session cookie.
 
 ## Feature mapping
