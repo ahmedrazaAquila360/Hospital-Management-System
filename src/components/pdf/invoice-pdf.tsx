@@ -1,3 +1,4 @@
+import {hospitalPrintFooter} from "@/lib/print-settings";
 import { Document, Page, Path, StyleSheet, Svg, Text, View, Image } from "@react-pdf/renderer";
 import { formatCurrency, formatDate, formatDateTime } from "@/lib/format";
 import { INVOICE_STATUS_LABEL } from "@/lib/labels";
@@ -181,6 +182,7 @@ export function InvoicePdf({ invoice, clinic, logoSrc }: { invoice: Invoice; cli
           <Text style={{ color: "#334155" }}>{invoice.notes || "No additional notes."}</Text>
         </View>
 
+        {hospitalPrintFooter(clinic)&&<View style={{marginTop:14,padding:10}} wrap={false}><Text style={{fontSize:9,color:"#64748b"}}>{hospitalPrintFooter(clinic)}</Text></View>}
         <View style={s.footer} fixed>
           <Text style={{flex:1,paddingRight:12}}>
             {invoice.voidedAt ? "VOIDED · " : ""}{invoice.invoiceNumber} · Generated on {generated} · {clinic.clinicName}

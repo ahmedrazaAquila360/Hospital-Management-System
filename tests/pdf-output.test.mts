@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {randomUUID,randomBytes} from 'node:crypto';
 import path from 'node:path';
+import {Prisma} from '../src/generated/prisma/client';
 import {prisma} from '../src/lib/prisma';
 import {basePrisma} from '../src/lib/prisma-base';
 import {getClinicSettings} from '../src/server/settings/queries';
@@ -11,7 +12,7 @@ async function main(){
  const patient=await prisma.patient.create({data:{patientCode:tag,fullName:'Synthetic Print Patient - Not For Clinical Use',dob:new Date('2000-01-01'),gender:'OTHER',phone:'0000000000'}});
  try{
  await basePrisma.session.create({data:{sessionToken:token,userId:admin.id,activeBranchId:'branch-main',expires:new Date(Date.now()+600000)}});
- await prisma.clinicSettings.update({where:{id:settings.id},data:{currency:'PKR'}});
+ await prisma.clinicSettings.update({where:{id:settings.id},data:{currency:'PKR',financialConfig:{...(settings.financialConfig as Record<string,Prisma.InputJsonValue>??{}),printFooter:'Synthetic hospital print notice for layout testing only.'}}});
  const treatment=await prisma.treatment.create({data:{patientId:patient.id,dentistId:doctor.id,name:'Synthetic currency regression',cost:1200}});
  const raw=await prisma.invoice.create({data:{invoiceNumber:'HINV-'+tag,patientId:patient.id,dentistId:doctor.id,subtotal:1200,total:1200,items:{create:Array.from({length:12},(_,i)=>({description:'Synthetic service '+(i+1)+' with a long description for print layout validation',quantity:1,unitPrice:100,amount:100}))}}});
  const prescription=await prisma.prescription.create({data:{patientId:patient.id,dentistId:doctor.id,instructions:'Synthetic general instructions. This document is generated solely for print validation.',medicines:{create:Array.from({length:20},(_,i)=>({medicineName:'Synthetic medicine '+(i+1),dosage:'Synthetic dose',route:'Synthetic route',frequency:'Synthetic frequency',duration:'Synthetic duration',instructions:'Synthetic medicine instruction with enough text to check wrapping; not for treatment.'}))}},include:{patient:true,dentist:true,medicines:true}});
@@ -25,6 +26,6 @@ async function main(){
  await download('/api/invoices/'+raw.id+'/pdf','voided-invoice.pdf');
  await download('/api/prescriptions/'+prescription.id+'/pdf','prescription.pdf');
  console.log('PDF generation passed: invoice, voided invoice and 20-item prescription. Synthetic samples at '+output);
- }finally{await prisma.clinicSettings.update({where:{id:settings.id},data:{currency:settings.currency}});await basePrisma.session.deleteMany({where:{sessionToken:token}});await prisma.prescription.deleteMany({where:{patientId:patient.id}});await prisma.invoice.deleteMany({where:{patientId:patient.id}});await prisma.treatment.deleteMany({where:{patientId:patient.id}});await prisma.patient.delete({where:{id:patient.id}})}
+ }finally{await prisma.clinicSettings.update({where:{id:settings.id},data:{currency:settings.currency,financialConfig:settings.financialConfig??Prisma.DbNull}});await basePrisma.session.deleteMany({where:{sessionToken:token}});await prisma.prescription.deleteMany({where:{patientId:patient.id}});await prisma.invoice.deleteMany({where:{patientId:patient.id}});await prisma.treatment.deleteMany({where:{patientId:patient.id}});await prisma.patient.delete({where:{id:patient.id}})}
 }
 main().finally(()=>prisma.$disconnect());

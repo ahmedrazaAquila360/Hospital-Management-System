@@ -11,6 +11,7 @@ for name in ['invoice.pdf', 'voided-invoice.pdf', 'prescription.pdf']:
     pages = [page.get_text() for page in document]
     text = '\n'.join(pages)
     assert document.page_count >= 1, name
+    assert 'Synthetic hospital print notice for layout testing only.' in re.sub(r'\s+', ' ', text), f'{name}: configured print notice missing'
     assert not any(ord(char) < 32 and char not in '\n\r\t' for char in text), f'{name}: unsupported glyph'
     for number, page in enumerate(document, 1):
         assert f'Page {number} of {len(pages)}' in pages[number - 1], f'{name}: page reference missing'

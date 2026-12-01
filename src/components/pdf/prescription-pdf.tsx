@@ -1,3 +1,4 @@
+import {hospitalPrintFooter} from "@/lib/print-settings";
 import { Document, Page, Text, View, StyleSheet } from "@react-pdf/renderer";
 import { calculateAge, formatDate } from "@/lib/format";
 import type { getPrescriptionById } from "@/server/prescriptions/queries";
@@ -86,6 +87,7 @@ export function PrescriptionPdf({ prescription, clinic }: { prescription: Prescr
           </View>
         )}
 
+        {hospitalPrintFooter(clinic)&&<Text style={{fontSize:9,marginTop:12,marginBottom:10,color:"#64748b"}}>{hospitalPrintFooter(clinic)}</Text>}
         <View style={styles.signature} wrap={false}>
           <View style={styles.signatureLine} />
           <Text style={styles.muted}>{prescription.dentist.name} — Signature</Text>

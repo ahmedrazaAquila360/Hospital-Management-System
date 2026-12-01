@@ -17,11 +17,11 @@ async function main(){
   });
   await basePrisma.session.create({data:{sessionToken:token,userId:admin.id,activeBranchId:'branch-main',expires:new Date(Date.now()+600000)}});
   const cases:{route:string;html:string}[]=[];
-  for(const route of ['/login','/appointments','/patients/new','/billing/invoices/new','/billing/guardian','/emergency','/branches','/attendance','/pharmacy','/pharmacy/ledger','/follow-ups','/laboratory','/pilot-acceptance']){
+  for(const route of ['/login','/appointments','/patients/new','/billing/invoices/new','/billing/guardian','/emergency','/branches','/attendance','/pharmacy','/pharmacy/ledger','/follow-ups','/laboratory','/pilot-acceptance','/settings/financial','/billing/service-charges']){
    const response:Response=await fetch(origin+route,{headers:route==='/login'?{}:{cookie:'hospital_session='+token},redirect:'manual'});assert.equal(response.status,200,route);cases.push({route,html:await response.text()});
   }
   const check=spawnSync('python3',['scripts/check-rendered-accessibility.py'],{input:JSON.stringify(cases),encoding:'utf8',maxBuffer:1024*1024});
-  assert.equal(check.status,0,check.stdout||check.stderr);console.log('Rendered accessibility passed: language, alternate text and named native controls across 13 operational screens. Browser keyboard/contrast/mobile checks remain separate.');
+  assert.equal(check.status,0,check.stdout||check.stderr);console.log('Rendered accessibility passed: language, alternate text and named native controls across 15 operational screens. Browser keyboard/contrast/mobile checks remain separate.');
  }finally{
   await basePrisma.session.deleteMany({where:{sessionToken:token}});
   if(fixture){await basePrisma.followUp.deleteMany({where:{noteId:fixture.noteId}});await basePrisma.clinicalNote.delete({where:{id:fixture.noteId}});await basePrisma.encounter.delete({where:{id:fixture.encounterId}});await basePrisma.appointment.delete({where:{id:fixture.appointmentId}});await basePrisma.patient.delete({where:{id:fixture.patientId}});}

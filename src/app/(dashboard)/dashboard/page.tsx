@@ -81,6 +81,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     can(user,"billing.view") ? getOutstandingBalances() : [],
   ]);
 
+  const operations=await (await import("@/server/dashboard/operations")).operationalDashboard(user,today,settings.timeZone);
   const statEntries: StatEntry[] = [
     { label: "Total Patients", value: stats.totalPatients.toString(), icon: "users", tone: "primary" },
     { label: "Today's Appointments", value: stats.todayAppointments.toString(), icon: "calendar-days", tone: "primary" },
@@ -96,6 +97,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     { label: "Beds occupied", value: String(stats.occupied), icon: "users" },
     { label: "Bed occupancy", value: stats.bedCount ? Math.round(100 * stats.occupied / stats.bedCount) + "%" : "—", icon: "stethoscope" },
   ];
+  if(can(user,'lab.view'))statEntries.push({label:'Pending laboratory orders',value:String(operations.pendingLabs),icon:'stethoscope',tone:'warning'});
+  if(can(user,'pharmacy.view'))statEntries.push({label:'Low-stock batches',value:String(operations.lowStock),hint:'Below '+operations.stockThreshold+' units',icon:'triangle-alert',tone:'warning'},{label:'Expired stock batches',value:String(operations.expiredStock),icon:'triangle-alert',tone:'destructive'});
+  if(can(user,'billing.view'))statEntries.push({label:'Discounts on invoices issued today',value:formatCurrency(operations.discounts,settings.currency),icon:'circle-dollar-sign'},{label:'Refunds recorded today',value:formatCurrency(operations.refunds,settings.currency),icon:'circle-dollar-sign',tone:'warning'});
 
   return (
     <div className="flex flex-col gap-6">
