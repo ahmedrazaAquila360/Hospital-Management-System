@@ -7,6 +7,7 @@ export async function pilotFingerprint(tx:Prisma.TransactionClient,item:PilotAcc
  const reviewer=item.reviewerId?await tx.pilotReviewer.findUnique({where:{id:item.reviewerId}}):null;
  const device=item.deviceId?await tx.pilotDevice.findUnique({where:{id:item.deviceId}}):null;
  let configuration:unknown=null;
+ if(item.gateKey==='FINANCIAL')configuration={settings:await tx.clinicSettings.findFirst({select:{financialConfig:true}}),prices:await tx.priceList.findMany({include:{items:{orderBy:{id:'asc'}}},orderBy:{id:'asc'}})};
  if(item.gateKey==='TRIAGE')configuration=await tx.triageCategory.findMany({select:{id:true,name:true,priority:true,color:true,escalationRule:true},orderBy:{id:'asc'}});
  if(item.gateKey==='GUARDIAN'){
   const settings=await tx.clinicSettings.findFirst({select:{guardianConfig:true}});const config=settings?.guardianConfig;

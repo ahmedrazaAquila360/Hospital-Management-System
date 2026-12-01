@@ -20,7 +20,7 @@ export default async function NewPrescriptionPage({ searchParams }: { searchPara
   const [dentists, defaultPatient, medicines] = await Promise.all([
     getDentists(),
     params.patientId ? prisma.patient.findUnique({ where: { id: params.patientId, AND: [patientScope(actor)] } }) : null,
-    prisma.medication.findMany({ select: { generic: true, brand: true } }),
+    prisma.medication.findMany({ where: { kind: "MEDICINE" }, select: { generic: true, brand: true } }),
   ]);
 
   return (

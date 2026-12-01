@@ -33,6 +33,7 @@ export async function dispensePrescription(data: { medicineId: string; batchId: 
         expiry: { gte: today },
         quantity: { gte: data.quantity },
         medication: {
+          kind:"MEDICINE",
           OR: [
             { generic: { equals: rx.medicineName, mode: "insensitive" } },
             { brand: { equals: rx.medicineName, mode: "insensitive" } },
@@ -42,12 +43,15 @@ export async function dispensePrescription(data: { medicineId: string; batchId: 
       data: { quantity: { decrement: data.quantity } },
       include: { medication: true },
     });
-    if (batch.quantity < 10 && batch.quantity + data.quantity >= 10) {
+    const stockThreshold=(await (await import("@/server/billing/config")).financialConfig(tx)).stockLowThreshold;
+    if (batch.quantity < stockThreshold && batch.quantity + data.quantity >= stockThreshold) {
       const recipients = await tx.user.findMany({ where: { status:"ACTIVE", role: { name: { in: ["PHARMACIST","INVENTORY_MANAGER","ADMIN"] } } }, select: { id:true } });
       await tx.notification.createMany({ data: recipients.map(r=>({ userId:r.id,type:"SYSTEM",title:"Low pharmacy stock",message:`${batch.medication.generic} · Lot ${batch.lot} · ${batch.quantity} units remaining`,link:"/pharmacy" })) });
     }
     const total = batch.price.mul(data.quantity);
-    const invoice = await tx.invoice.create({
+    const consolidated=rx.prescription.encounterId&&(await tx.encounter.findUnique({where:{id:rx.prescription.encounterId},select:{consolidatedBilling:true}}))?.consolidatedBilling;
+    const episode=consolidated?await (await import("@/server/billing/episode")).addEpisodeLine(tx,{encounterId:rx.prescription.encounterId!,patientId:rx.prescription.patientId,doctorId:rx.prescription.dentistId,actorId,source:"PH-"+rx.id,category:"PHARMACY",description:`${batch.medication.brand} ${batch.medication.strength} · ${batch.lot}`,price:batch.price,quantity:data.quantity}):null;
+    const invoice = episode?.invoice??await tx.invoice.create({
       data: {
         invoiceNumber: `PH-${randomUUID()}`,
         patientId: rx.prescription.patientId,
@@ -66,8 +70,9 @@ export async function dispensePrescription(data: { medicineId: string; batchId: 
         },
       },
     });
+    const invoiceItemId=episode?.item.id??(await tx.invoiceItem.findFirstOrThrow({where:{invoiceId:invoice.id}})).id;
     const fill = await tx.dispensing.create({
-      data: { medicineId: rx.id, batchId: batch.id, invoiceId: invoice.id, quantity: data.quantity },
+      data: { medicineId: rx.id, batchId: batch.id, invoiceId: invoice.id, invoiceItemId,quantity: data.quantity },
     });
     await tx.activityLog.create({
       data: { userId: actorId, action: "DISPENSE", entityType: "Dispensing", entityId: fill.id },

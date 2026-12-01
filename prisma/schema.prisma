@@ -181,6 +181,7 @@ model UserPermission {
 model User {
   pilotReviewerProfiles PilotReviewer[]
   pilotDecisions PilotAcceptanceItem[] @relation("PilotDecisionActor")
+  stockSales StockSale[]
   pharmacyReceipts PharmacyReceipt[]
   attendanceShifts AttendanceShift[]
   vitalObservations VitalObservation[]
@@ -511,6 +512,9 @@ model PrescriptionMedicine {
 // ---------------------------------------------------------------------------
 
 model Invoice {
+  encounterId String? @unique
+  encounter Encounter? @relation(fields:[encounterId],references:[id],onDelete:Restrict)
+  stockSales StockSale[]
   @@index([branchId,voidedAt])
   voidedAt DateTime?
   voidedById String?
@@ -523,7 +527,7 @@ model Invoice {
   branch Branch @relation(fields: [branchId], references: [id], onDelete: Restrict)
   branchId String @default(dbgenerated("hospital_current_branch()"))
   @@index([branchId])
-  dispensing    Dispensing?
+  dispensings    Dispensing[]
   id            String        @id @default(cuid())
   invoiceNumber String        @unique
   patientId     String
@@ -550,6 +554,11 @@ model Invoice {
 }
 
 model InvoiceItem {
+  sourceKey String?
+  sourceCategory String?
+  dispensing Dispensing?
+  stockSale StockSale?
+  @@unique([branchId,sourceKey])
   serviceCharge ServiceCharge?
   branch Branch @relation(fields: [branchId], references: [id], onDelete: Restrict)
   branchId String @default(dbgenerated("hospital_current_branch()"))
@@ -682,6 +691,7 @@ model Notification {
 }
 
 model ClinicSettings {
+  financialConfig Json?
   guardianConfig Json?
   branches           Branch[]
   registrationNumber String?
@@ -734,6 +744,9 @@ model Department {
 }
 
 model Encounter {
+  consolidatedBilling Boolean @default(false)
+  invoice Invoice?
+  serviceCharges ServiceCharge[]
   vitalObservations VitalObservation[]
   branch Branch @relation(fields: [branchId], references: [id], onDelete: Restrict)
   branchId String @default(dbgenerated("hospital_current_branch()"))
@@ -881,6 +894,7 @@ model Admission {
 }
 
 model Medication {
+  kind String @default("MEDICINE")
   id       String          @id @default(cuid())
   generic  String
   brand    String
@@ -893,6 +907,7 @@ model Medication {
 }
 
 model PharmacyBatch {
+  stockSales StockSale[]
   receipts PharmacyReceipt[]
   movements StockMovement[]
   branch Branch @relation(fields: [branchId], references: [id], onDelete: Restrict)
@@ -914,6 +929,8 @@ model PharmacyBatch {
 }
 
 model Dispensing {
+  invoiceItemId String? @unique
+  invoiceItem InvoiceItem? @relation(fields:[invoiceItemId],references:[id],onDelete:Restrict)
   branch Branch @relation(fields: [branchId], references: [id], onDelete: Restrict)
   branchId String @default(dbgenerated("hospital_current_branch()"))
   @@index([branchId])
@@ -923,12 +940,13 @@ model Dispensing {
   batch      PharmacyBatch        @relation(fields: [batchId], references: [id], onDelete: Restrict)
   medicineId String
   medicine   PrescriptionMedicine @relation(fields: [medicineId], references: [id], onDelete: Restrict)
-  invoiceId  String               @unique
+  invoiceId  String
   invoice    Invoice              @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
   quantity   Int
   createdAt  DateTime             @default(now())
 
   @@unique([medicineId])
+  @@index([invoiceId])
 }
 
 model DoctorProfile {
@@ -957,6 +975,9 @@ model BedStay {
 }
 
 model Branch {
+  priceLists PriceList[]
+  priceListItems PriceListItem[]
+  stockSales StockSale[]
   pilotReviewers PilotReviewer[]
   pilotContacts PilotContact[]
   pilotDevices PilotDevice[]
@@ -1009,6 +1030,7 @@ model Branch {
 }
 
 model Service {
+  prices PriceListItem[]
   serviceCharges ServiceCharge[]
   branch Branch @relation(fields: [branchId], references: [id], onDelete: Restrict)
   branchId String @default(dbgenerated("hospital_current_branch()"))
@@ -1030,6 +1052,15 @@ enum ServiceChargeState {
 }
 
 model ServiceCharge {
+ requestId String?
+ requestHash String?
+ encounterId String?
+ encounter Encounter? @relation(fields:[encounterId],references:[id],onDelete:Restrict)
+ priceListId String?
+ priceList PriceList? @relation(fields:[priceListId],references:[id],onDelete:Restrict)
+ taxRate Decimal @default(0) @db.Decimal(5,2)
+ taxAmount Decimal @default(0) @db.Decimal(10,2)
+ @@unique([branchId,requestId])
  id String @id @default(cuid())
  branchId String @default(dbgenerated("hospital_current_branch()"))
  branch Branch @relation(fields:[branchId],references:[id],onDelete:Restrict)
@@ -1373,4 +1404,48 @@ model PilotAcceptanceItem {
  @@unique([branchId,coverageKey])
  @@unique([branchId,gateKey])
  @@index([branchId,status,required])
+}
+
+model PriceList {
+ id String @id @default(cuid())
+ branchId String @default(dbgenerated("hospital_current_branch()"))
+ branch Branch @relation(fields:[branchId],references:[id],onDelete:Restrict)
+ name String
+ active Boolean @default(true)
+ items PriceListItem[]
+ charges ServiceCharge[]
+ updatedAt DateTime @updatedAt
+ @@unique([branchId,name])
+}
+model PriceListItem {
+ id String @id @default(cuid())
+ branchId String @default(dbgenerated("hospital_current_branch()"))
+ branch Branch @relation(fields:[branchId],references:[id],onDelete:Restrict)
+ priceListId String
+ priceList PriceList @relation(fields:[priceListId],references:[id],onDelete:Restrict)
+ serviceId String
+ service Service @relation(fields:[serviceId],references:[id],onDelete:Restrict)
+ price Decimal @db.Decimal(10,2)
+ @@unique([priceListId,serviceId])
+ @@index([branchId])
+}
+model StockSale {
+ id String @id @default(cuid())
+ branchId String @default(dbgenerated("hospital_current_branch()"))
+ branch Branch @relation(fields:[branchId],references:[id],onDelete:Restrict)
+ requestId String
+ requestHash String
+ batchId String
+ batch PharmacyBatch @relation(fields:[batchId],references:[id],onDelete:Restrict)
+ invoiceId String
+ invoice Invoice @relation(fields:[invoiceId],references:[id],onDelete:Restrict)
+ invoiceItemId String @unique
+ invoiceItem InvoiceItem @relation(fields:[invoiceItemId],references:[id],onDelete:Restrict)
+ quantity Int
+ returned Int @default(0)
+ createdById String
+ createdBy User @relation(fields:[createdById],references:[id],onDelete:NoAction,onUpdate:NoAction)
+ createdAt DateTime @default(now())
+ @@unique([branchId,requestId])
+ @@index([branchId,createdAt])
 }

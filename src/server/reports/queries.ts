@@ -42,10 +42,16 @@ export async function getFinancialReport(start: Date, end: Date, calendarStart =
       select: { total: true, payments: { select: { amount: true } } },
     }),
     prisma.$queryRaw<{ category: string; revenue: number }[]>`
-      SELECT CASE split_part(i."invoiceNumber", '-', 1) WHEN 'OPD' THEN 'Consultations' WHEN 'LAB' THEN 'Laboratory'
-        WHEN 'PH' THEN 'Pharmacy' WHEN 'IPD' THEN 'Admissions' ELSE 'Other services' END AS category,
-        sum(p.amount)::float8 AS revenue FROM "Payment" p JOIN "Invoice" i ON i.id=p."invoiceId"
-        WHERE p.date >= ${start} AND p.date < ${end} AND i."voidedAt" IS NULL GROUP BY 1 ORDER BY 1`,
+      SELECT category,sum(revenue)::float8 AS revenue FROM (
+        SELECT CASE split_part(i."invoiceNumber", '-', 1) WHEN 'OPD' THEN 'Consultations' WHEN 'LAB' THEN 'Laboratory' WHEN 'PH' THEN 'Pharmacy' WHEN 'STOCK' THEN 'Consumables' WHEN 'IPD' THEN 'Admissions' ELSE 'Other services' END AS category,p.amount AS revenue
+        FROM "Payment" p JOIN "Invoice" i ON i.id=p."invoiceId" WHERE p.date>=${start} AND p.date<${end} AND i."voidedAt" IS NULL AND i."encounterId" IS NULL
+        UNION ALL
+        SELECT CASE WHEN i.subtotal=0 THEN 'Unallocated consolidated collections' ELSE coalesce(lines.category,'Other services') END,
+         CASE WHEN i.subtotal=0 THEN p.amount ELSE p.amount*lines.amount/i.subtotal END
+        FROM "Payment" p JOIN "Invoice" i ON i.id=p."invoiceId"
+        LEFT JOIN LATERAL (SELECT coalesce("sourceCategory",'Other services') AS category,sum(amount) AS amount FROM "InvoiceItem" WHERE "invoiceId"=i.id AND i.subtotal<>0 GROUP BY 1) lines ON true
+        WHERE p.date>=${start} AND p.date<${end} AND i."voidedAt" IS NULL AND i."encounterId" IS NOT NULL
+        ) collections GROUP BY category ORDER BY category`,
   ]);
 
   const outstanding = outstandingInvoices.reduce((sum, inv) => {

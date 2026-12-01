@@ -101,7 +101,7 @@ export async function createAppointment(user: SessionUser, _prev: AppointmentFor
         dentistId: data.dentistId,
         departmentId: (await doctorDepartment(tx,dentist.id,dentist.departmentId))?.id,
         walkIn, emergency: formData.get("emergency") === "on",
-        ...(walkIn && { status: "CHECKED_IN", encounter: { create: {} } }),
+        ...(walkIn && { status: "CHECKED_IN", encounter: { create: {consolidatedBilling:await (await import("@/server/billing/config")).consolidatedEncounterDefault(tx)} } }),
         date: new Date(data.date),
         startTime: await appointmentInstant(data.date, data.startTime),
         endTime: await appointmentInstant(data.date, data.endTime),
@@ -248,9 +248,9 @@ export async function updateAppointmentStatus(user: SessionUser, id: string, sta
     if (status === "COMPLETED") {
       await tx.followUp.updateMany({where:{appointmentId:id,status:"BOOKED"},data:{status:"COMPLETED"}});
       const profile = await tx.doctorProfile.findUnique({ where: { userId: appointment.dentistId } });
-      if (profile) await invoiceService(tx, "OPD-" + id, appointment.patientId, appointment.dentistId, user.id, "Outpatient consultation", profile.consultationFee);
+      if (profile) await invoiceService(tx, "OPD-" + id, appointment.patientId, appointment.dentistId, user.id, "Outpatient consultation", profile.consultationFee,1,(await tx.encounter.findUnique({where:{appointmentId:id},select:{id:true}}))?.id,"CONSULTATION");
     }
-    if (status === "CHECKED_IN") await tx.encounter.create({ data: { appointmentId: id } });
+    if (status === "CHECKED_IN") await tx.encounter.create({ data: { appointmentId: id,consolidatedBilling:await (await import("@/server/billing/config")).consolidatedEncounterDefault(tx) } });
     if(status==="CANCELLED"||status==="NO_SHOW")await tx.followUp.updateMany({where:{appointmentId:id,status:"BOOKED"},data:{status:"DUE",appointmentId:null,reminderSentAt:null}});
     return appointment;
   });

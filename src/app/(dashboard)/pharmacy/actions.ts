@@ -63,3 +63,5 @@ export async function saveSupplier(form:FormData){
  const data=z.object({name:field,phone:z.string().trim().max(100),email:z.union([z.literal(''),z.email()]),address:z.string().trim().max(1000)}).parse(Object.fromEntries(form));
  await prisma.supplier.upsert({where:{branchId_name:{branchId:await requestBranch(),name:data.name}},create:data,update:data});revalidatePath('/pharmacy/ledger');
 }
+export async function sellStock(form:FormData){const actor=await requirePermission('pharmacy.edit');const {sellConsumable}=await import('@/server/pharmacy/consumables');await sellConsumable(Object.fromEntries(form),actor);revalidatePath('/pharmacy');revalidatePath('/billing/invoices');}
+export async function returnStockSale(form:FormData){const actor=await requirePermission('pharmacy.edit');const {returnConsumable}=await import('@/server/pharmacy/consumables');await returnConsumable({...Object.fromEntries(form),restock:form.get('restock')==='on'},actor);revalidatePath('/pharmacy');revalidatePath('/billing/invoices');}

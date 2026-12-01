@@ -17,7 +17,7 @@ export default async function Admissions() {
     prisma.admission.findMany({
       orderBy: { admittedAt: "desc" },
       include: {
-        encounter: { select: { id: true } },
+        encounter: { select: { id: true,consolidatedBilling:true,invoice:{select:{items:{where:{sourceCategory:"DEPOSIT"},select:{amount:true}}}} } },
         patient: { select: { fullName: true, patientCode: true } },
         doctor: { select: { name: true } },
         department: true,
@@ -34,6 +34,7 @@ export default async function Admissions() {
     select: { invoiceNumber: true, total: true },
   }) : [];
   const deposits = new Map(depositInvoices.map(i => [i.invoiceNumber, i.total.toString()]));
+  for(const a of admissions)if(a.encounter?.consolidatedBilling)deposits.set("IPD-"+a.number,String(a.encounter.invoice?.items.reduce((sum,i)=>sum+Number(i.amount),0)??0));
   const available = beds.filter((b) => b.status === "AVAILABLE");
   const bedOptions = available.map((b) => (
     <option key={b.id} value={b.id}>

@@ -41,7 +41,7 @@ export async function advanceLabOrder(form: FormData, user: SessionUser) {
       const patientId = order.encounter.appointment?.patientId ?? order.encounter.admission?.patientId;
       const doctorId = order.encounter.appointment?.dentistId ?? order.encounter.admission?.doctorId;
       if (!patientId || !doctorId) throw new Error("Missing ordering encounter.");
-      await invoiceService(tx, "LAB-" + id, patientId, doctorId, user.id, order.test.name, order.price);
+      await invoiceService(tx, "LAB-" + id, patientId, doctorId, user.id, order.test.name, order.price,1,order.encounterId,"LABORATORY");
       await tx.notification.create({
         data: {
           userId: doctorId,

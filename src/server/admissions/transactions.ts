@@ -1,4 +1,6 @@
 import "server-only";
+import {consolidatedEncounterDefault} from "@/server/billing/config";
+import {episodeInvoice,addEpisodeLine,refreshEpisodeTotal,postPendingEpisodeCharges} from "@/server/billing/episode";
 import { doctorDepartment } from "@/server/branches/department";
 import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
@@ -37,7 +39,11 @@ export async function createAdmission(data: { patientCode: string; doctorId: str
         nightlyRate: bed.nightlyRate,
       },
     });
-    if (deposit > 0)
+    const encounter=!requestOnly?await tx.encounter.create({data:{admissionId:admission.id,consolidatedBilling:await consolidatedEncounterDefault(tx)}}):null;
+    if(deposit>0&&encounter?.consolidatedBilling){
+      const posted=await addEpisodeLine(tx,{encounterId:encounter.id,patientId:patient.id,doctorId:doctor.id,actorId,source:'DEPOSIT-'+admission.id+'-initial',category:'DEPOSIT',description:'Admission deposit',price:new Prisma.Decimal(deposit),quantity:1});
+      await tx.payment.create({data:{invoiceId:posted.invoice.id,patientId:patient.id,receivedById:actorId,amount:deposit,method,reference:'Admission deposit'}});await refreshEpisodeTotal(tx,posted.invoice.id);
+    }else if (deposit > 0)
       await tx.invoice.create({
         data: {
           invoiceNumber: "IPD-" + admission.number,
@@ -70,7 +76,7 @@ export async function createAdmission(data: { patientCode: string; doctorId: str
         link: "/opd",
       },
     });
-    if (!requestOnly) await tx.encounter.create({ data: { admissionId: admission.id } });
+
     await tx.activityLog.create({
       data: {
         userId: actorId,
@@ -94,7 +100,7 @@ export async function changeAdmission(id: string, action: "transfer" | "request"
       const bed = await tx.bed.update({ where: { id: admission.bedId, status: "RESERVED" }, data: { status: action === "confirm" ? "OCCUPIED" : "AVAILABLE" } });
       await tx.admission.update({ where: { id }, data: action === "confirm" ? { status:"ADMITTED", admittedAt:now } : { status:"CANCELLED" } });
       if (action === "confirm") {
-        await tx.encounter.create({ data: { admissionId:id } });
+        await tx.encounter.create({ data: { admissionId:id,consolidatedBilling:await consolidatedEncounterDefault(tx) } });
         await tx.bedStay.create({ data: { admissionId:id, bedId:bed.id, start:now, nightlyRate:bed.nightlyRate } });
       }
     } else if (action === "confirm" || action === "cancel") throw new Error("The request has already been processed.");
@@ -132,6 +138,15 @@ export async function changeAdmission(id: string, action: "transfer" | "request"
           : [];
       });
       const total = items.reduce((sum, item) => sum + Math.round(item.amount.toNumber() * 100), 0) / 100;
+      const context=await tx.encounter.findUnique({where:{admissionId:id}});
+      if(context?.consolidatedBilling){
+        await episodeInvoice(tx,context.id,admission.patientId,admission.doctorId,actorId);
+        await postPendingEpisodeCharges(tx,context.id,admission.patientId,admission.doctorId,actorId);
+        for(let i=0;i<items.length;i++)await addEpisodeLine(tx,{encounterId:context.id,patientId:admission.patientId,doctorId:admission.doctorId,actorId,source:'BED-'+id+'-'+i,category:'ADMISSION',description:items[i].description,price:items[i].unitPrice,quantity:items[i].quantity});
+        const bill=await tx.invoice.findUniqueOrThrow({where:{encounterId:context.id},include:{items:true}});
+        const deposits=bill.items.filter(i=>i.sourceCategory==='DEPOSIT').reduce((n,i)=>n.plus(i.amount),new Prisma.Decimal(0));
+        if(deposits.gt(0))await addEpisodeLine(tx,{encounterId:context.id,patientId:admission.patientId,doctorId:admission.doctorId,actorId,source:'DEPOSIT-CREDIT-'+id,category:'DEPOSIT',description:'Apply admission deposits',price:deposits.neg(),quantity:1});
+      }else{
       const invoiceNumber = "IPD-" + admission.number;
       await tx.$queryRaw`SELECT id FROM "Invoice" WHERE "invoiceNumber" = ${invoiceNumber} FOR UPDATE`;
       const depositInvoice = await tx.invoice.findUnique({
@@ -175,6 +190,7 @@ export async function changeAdmission(id: string, action: "transfer" | "request"
             items: { create: items },
           },
         });
+      }
       await tx.admission.update({
         where: { id },
         data: { status: "DISCHARGED", dischargedAt: now, summary },
@@ -219,6 +235,15 @@ export async function postAdmissionDeposit(data: { id: string; amount: string; e
     const admission = await tx.admission.findFirstOrThrow({
       where: { id: data.id, status: { in: ["ADMITTED", "ACTIVE", "TRANSFERRED", "DISCHARGE_REQUESTED"] }, dischargedAt: null },
     });
+    const context=await tx.encounter.findUnique({where:{admissionId:admission.id}});
+    if(context?.consolidatedBilling){
+      const bill=await episodeInvoice(tx,context.id,admission.patientId,admission.doctorId,actorId);
+      const lines=await tx.invoiceItem.findMany({where:{invoiceId:bill.id,sourceCategory:'DEPOSIT'}}),previous=lines.reduce((n,i)=>n.plus(i.amount),new Prisma.Decimal(0));
+      if(!previous.equals(data.expectedTotal))throw new Error('Deposits changed. Refresh before collecting another payment.');
+      const posted=await addEpisodeLine(tx,{encounterId:context.id,patientId:admission.patientId,doctorId:admission.doctorId,actorId,source:'DEPOSIT-'+admission.id+'-'+previous.plus(amount).toFixed(2),category:'DEPOSIT',description:'Admission deposit',price:amount,quantity:1});
+      await tx.payment.create({data:{invoiceId:posted.invoice.id,patientId:admission.patientId,amount,method:data.method,receivedById:actorId,reference:'Admission deposit'}});await refreshEpisodeTotal(tx,bill.id);
+      await tx.activityLog.create({data:{userId:actorId,entityType:'Admission',entityId:admission.id,action:'DEPOSIT',metadata:{amount:amount.toFixed(2),invoiceId:bill.id}}});return;
+    }
     const invoiceNumber = "IPD-" + admission.number;
     await tx.$queryRaw`SELECT id FROM "Invoice" WHERE "invoiceNumber" = ${invoiceNumber} FOR UPDATE`;
     const existing = await tx.invoice.findUnique({ where: { invoiceNumber }, include: { payments: true } });

@@ -6,6 +6,8 @@ import { prisma } from "@/lib/prisma";
 export async function returnDispensedStock(data: { fillId: string; quantity: number; reason: string; expectedReturned: number; restock: boolean }, actorId: string) {
   return prisma.$transaction(async (tx) => {
     await stockContext(tx,actorId,"SALE_RETURN",data.fillId,data.reason);
+    const reference=await tx.dispensing.findUniqueOrThrow({where:{id:data.fillId},select:{batchId:true}});
+    await tx.$queryRaw`SELECT id FROM "PharmacyBatch" WHERE id=${reference.batchId} FOR UPDATE`;
     await tx.$queryRaw`SELECT id FROM "Dispensing" WHERE id = ${data.fillId} FOR UPDATE`;
     const fill = await tx.dispensing.findUniqueOrThrow({
       where: { id: data.fillId },
@@ -19,10 +21,12 @@ export async function returnDispensedStock(data: { fillId: string; quantity: num
       where: { id: fill.invoiceId },
       include: { payments: true, items: true },
     });
-    const original = invoice.items.find((i) => i.quantity > 0);
+    if (invoice.voidedAt) throw new Error("This invoice has been voided.");
+    const original = invoice.items.find((i) => fill.invoiceItemId?i.id===fill.invoiceItemId:i.quantity>0);
     if (!original) throw new Error("Missing sale line.");
     const credit = original.unitPrice.mul(data.quantity);
     const total = invoice.total.minus(credit);
+    if (total.lt(0)) throw new Error("Return exceeds the current invoice total. An authorized billing review is required.");
     const paid = invoice.payments.reduce((sum, p) => sum.plus(p.amount), total.mul(0));
     await tx.invoice.update({
       where: { id: invoice.id },
@@ -33,6 +37,7 @@ export async function returnDispensedStock(data: { fillId: string; quantity: num
         items: {
           create: {
             description: "Medicine return · " + data.reason,
+            sourceKey:"RETURN-PH-"+fill.medicineId+"-"+(fill.returned+data.quantity),sourceCategory:"PHARMACY",
             quantity: -data.quantity,
             unitPrice: original.unitPrice,
             amount: credit.neg(),

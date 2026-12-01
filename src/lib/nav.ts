@@ -44,6 +44,7 @@ export const NAV_ITEMS: NavItem[] = [
       { title: "Doctors", href: "/doctors", icon: Stethoscope, permission: "staff.edit" },
       { title: "Branches", href: "/branches", icon: Stethoscope, permission: "permissions.edit" },
       {title:"Pilot acceptance",href:"/pilot-acceptance",icon:ShieldCheck,permission:"pilot.view"},
+      { title: "Financial configuration", href: "/settings/financial", icon: Receipt, permission: "settings.edit" },
       { title: "Departments", href: "/departments", icon: Stethoscope, permission: "settings.edit" },
       { title: "Waiting board", href: "/settings/waiting-board", icon: Stethoscope, permission: "settings.edit" },
       { title: "Staff", href: "/staff", icon: UserCog, permission: "staff.view" },

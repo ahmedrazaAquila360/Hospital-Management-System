@@ -10,6 +10,10 @@ import {assertProductionPolicy,currentPilotGate} from '../src/server/pilot/appro
 import {updateAppointmentStatus} from '../src/server/appointments/service';
 import {postAdmissionDeposit} from '../src/server/admissions/transactions';
 import {setTriageActivation} from '../src/server/pilot/triage-activation';
+import {applyFinancialDecision} from '../src/server/billing/approval-transaction';
+import {postInvoiceRefund} from '../src/server/billing/refund-transaction';
+import {authorizeFinancialAmount} from '../src/server/billing/config';
+import {Prisma} from '../src/generated/prisma/client';
 import {REQUIRED_PILOT_ITEMS} from '../src/server/pilot/catalog';
 async function main(){
  assert.equal(process.env.RUN_HOSPITAL_TRANSACTION_TESTS,'1');assert.equal(new URL(process.env.HOSPITAL_DATABASE_URL!).pathname,'/hospital_management_mvp');
@@ -23,6 +27,12 @@ async function main(){
   await basePrisma.branchMembership.create({data:{userId:admin.id,branchId:branches[0].id}});
   await withBranch(branches[0].id,async()=>{
    await assert.rejects(initializePilotRegister(denied));await assert.rejects(pilotRegister(denied));await assert.rejects(initializePilotRegister(reviewerActor));
+   const cashierRole=await prisma.role.findUniqueOrThrow({where:{name:'CASHIER'}});
+   const financialActor={...actor,role:{name:'CASHIER',label:'Cashier'},permissions:['billing.discount','billing.refund']};
+   const financialRules={limits:[{roleId:cashierRole.id,discountAmount:20,discountPercent:10,refundAmount:30,refundPercent:20}]};
+   await prisma.clinicSettings.update({where:{id:settings.id},data:{financialConfig:financialRules}});
+   const authorize=(kind:'DISCOUNT'|'REFUND',amount:number,base:number,who=financialActor)=>prisma.$transaction(tx=>authorizeFinancialAmount(tx,who,kind,new Prisma.Decimal(amount),new Prisma.Decimal(base)));
+   await assert.rejects(authorize('DISCOUNT',5,100),/Administrator approval/);
    await initializePilotRegister(actor);await initializePilotRegister(actor);
    assert.equal(await prisma.pilotAcceptanceItem.count(),REQUIRED_PILOT_ITEMS.length+1);
    assert.equal(await prisma.pilotAcceptanceItem.count({where:{status:'AWAITING_OPERATOR_APPROVAL'}}),REQUIRED_PILOT_ITEMS.length+1);
@@ -63,6 +73,28 @@ async function main(){
    for(const item of await prisma.pilotAcceptanceItem.findMany({where:{required:true,gateKey:null}}))await decide(await edit(item.id));
    release=await prisma.pilotAcceptanceItem.findUniqueOrThrow({where:{id:release.id}});await decide(release);
    assert.equal(await prisma.$transaction(tx=>currentPilotGate(tx,'PRODUCTION_RELEASE')),true);
+   await authorize('DISCOUNT',10,100);await authorize('REFUND',20,100);
+   await assert.rejects(authorize('DISCOUNT',21,1000),/configured role limit/);
+   await assert.rejects(authorize('DISCOUNT',11,100),/configured role limit/);
+   await assert.rejects(authorize('REFUND',31,1000),/configured role limit/);
+   await assert.rejects(authorize('REFUND',21,100),/configured role limit/);
+   await assert.rejects(authorize('DISCOUNT',1,100,{...financialActor,permissions:[]}),/permission/);
+   const requestor=await prisma.user.create({data:{name:'Synthetic limit requestor',email:'limit-'+tag+'@example.invalid',passwordHash:'disabled',roleId:cashierRole.id}});
+   const patient=await prisma.patient.create({data:{patientCode:'limit-'+tag,fullName:'Synthetic policy limits',dob:new Date('2000-01-01'),gender:'OTHER',phone:'0000000000'}});
+   const bill=await prisma.invoice.create({data:{invoiceNumber:'LIMIT-'+tag,patientId:patient.id,subtotal:100,total:100}});
+   await prisma.payment.create({data:{invoiceId:bill.id,patientId:patient.id,amount:100,method:'CASH'}});
+   const refundInput={invoiceId:bill.id,requestId:randomUUID(),amount:'20.00',reason:'Synthetic role limit refund',method:'CASH' as const};
+   const refunded=await postInvoiceRefund(refundInput,financialActor.id,financialActor);assert.equal(refunded.error,undefined);
+   const replay=await postInvoiceRefund(refundInput,financialActor.id,financialActor);assert.equal(replay.paymentId,refunded.paymentId,'Refund replay precedes recalculation of the reduced percentage base');
+   await assert.rejects(postInvoiceRefund({...refundInput,requestId:randomUUID()},financialActor.id,financialActor),/configured role limit/);
+   const discountBill=await prisma.invoice.create({data:{invoiceNumber:'LIMIT-D-'+tag,patientId:patient.id,subtotal:100,total:100}});
+   const requests=await Promise.all([1,2].map(()=>prisma.financialApproval.create({data:{invoiceId:discountBill.id,kind:'DISCOUNT',amount:6,reason:'Synthetic split discount',requestedById:requestor.id}})));
+   const decisions=await Promise.allSettled(requests.map(r=>applyFinancialDecision({id:r.id,decision:'APPROVE',reason:'Synthetic policy test'},financialActor)));
+   assert.equal(decisions.filter(r=>r.status==='fulfilled').length,1,'The final cumulative discount must remain within the approved limit');
+   assert.equal((await prisma.invoice.findUniqueOrThrow({where:{id:discountBill.id}})).discount.toFixed(2),'6.00');
+   await prisma.clinicSettings.update({where:{id:settings.id},data:{financialConfig:{...financialRules,printFooter:'Synthetic changed policy'}}});
+   await assert.rejects(authorize('DISCOUNT',5,100),/Administrator approval/);
+   await prisma.clinicSettings.update({where:{id:settings.id},data:{financialConfig:financialRules}});
    await setTriageActivation(triage.id,true,actor);assert.equal((await prisma.triageCategory.findUniqueOrThrow({where:{id:triage.id}})).active,true);
    env.NODE_ENV='production';delete env.HOSPITAL_DEPLOYMENT_STAGE;await assertProductionPolicy('CLINICAL');await assertProductionPolicy('FINANCIAL');env.NODE_ENV=oldMode;
    // Device changes invalidate linked decisions and overall authorization.
@@ -75,7 +107,8 @@ async function main(){
   console.log('Pilot acceptance passed: awaiting defaults, idempotent coverage, roles/branch isolation, reviewer identity/evidence/date controls, concurrent decision protection, current approval gates, audited invalidation and explicit non-live staging.');
  }finally{
   if(oldMode===undefined)delete env.NODE_ENV;else env.NODE_ENV=oldMode;if(oldStage===undefined)delete env.HOSPITAL_DEPLOYMENT_STAGE;else env.HOSPITAL_DEPLOYMENT_STAGE=oldStage;
-  const where={branchId:{in:branches.map(b=>b.id)}};await basePrisma.triageCategory.deleteMany({where});await basePrisma.pilotAcceptanceItem.deleteMany({where});await basePrisma.pilotReviewer.deleteMany({where});await basePrisma.pilotDevice.deleteMany({where});await basePrisma.pilotContact.deleteMany({where});await basePrisma.activityLog.deleteMany({where});await basePrisma.branchMembership.deleteMany({where});await basePrisma.branch.deleteMany({where:{id:{in:branches.map(b=>b.id)}}});
+  await basePrisma.clinicSettings.update({where:{id:settings.id},data:{financialConfig:settings.financialConfig??Prisma.DbNull}});
+  const where={branchId:{in:branches.map(b=>b.id)}};await basePrisma.financialApproval.deleteMany({where});await basePrisma.payment.deleteMany({where});await basePrisma.invoice.deleteMany({where});await basePrisma.patient.deleteMany({where:{patientCode:"limit-"+tag}});await basePrisma.triageCategory.deleteMany({where});await basePrisma.pilotAcceptanceItem.deleteMany({where});await basePrisma.pilotReviewer.deleteMany({where});await basePrisma.pilotDevice.deleteMany({where});await basePrisma.pilotContact.deleteMany({where});await basePrisma.activityLog.deleteMany({where});await basePrisma.branchMembership.deleteMany({where});await basePrisma.user.deleteMany({where:{email:"limit-"+tag+"@example.invalid"}});await basePrisma.branch.deleteMany({where:{id:{in:branches.map(b=>b.id)}}});
  }
 }
 main().finally(()=>basePrisma.$disconnect());

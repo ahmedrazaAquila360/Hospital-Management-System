@@ -6,7 +6,7 @@ import {prisma} from "@/lib/prisma";
 import {applyInvoiceRefund} from "./refund-transaction";
 
 export async function applyFinancialDecision(data:{id:string;decision:"APPROVE"|"REJECT";reason:string},actor:SessionUser){
- if(!["ADMIN","SUPER_ADMIN"].includes(actor.role.name))throw new Error("Administrator approval is required until hospital policy is approved.");
+
  if(data.decision==="REJECT"&&!data.reason)throw new Error("Record a rejection reason.");
  await assertProductionPolicy('FINANCIAL');
  return prisma.$transaction(async tx=>{
@@ -16,6 +16,10 @@ export async function applyFinancialDecision(data:{id:string;decision:"APPROVE"|
   if(source.voidedAt)throw new Error("This invoice has been voided.");
   if(request.requestedById===actor.id)throw new Error("A different administrator must decide this request.");
   if(!can(actor,request.kind==="REFUND"?"billing.refund":"billing.discount"))throw new Error("Approval permission is required.");
+  await tx.$queryRaw`SELECT id FROM "Invoice" WHERE id=${request.invoiceId} FOR UPDATE`;
+  const baseline=await tx.invoice.findUniqueOrThrow({where:{id:request.invoiceId},include:{payments:true}});
+  const base=request.kind==="DISCOUNT"?baseline.subtotal:baseline.payments.reduce((n,p)=>n.plus(p.amount),new Prisma.Decimal(0));
+  if(data.decision==="APPROVE")await (await import("./config")).authorizeFinancialAmount(tx,actor,request.kind,request.kind==="DISCOUNT"?baseline.discount.plus(request.amount):request.amount,base);
   if(data.decision==="REJECT"){
    await tx.financialApproval.update({where:{id:request.id,status:"REQUESTED"},data:{status:"REJECTED",decidedById:actor.id,decidedAt:new Date(),decisionReason:data.reason}});
   }else if(request.kind==="REFUND"){

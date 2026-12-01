@@ -10,7 +10,7 @@ export async function createManualInvoice(input: InvoiceInput, requestId: string
   if(!can(actor,"billing.create")) throw new Error("Invoice creation permission required.");
   const {assertProductionPolicy}=await import("@/server/pilot/approval");await assertProductionPolicy("FINANCIAL");
   const data=invoiceSchema.parse(input);z.uuid().parse(requestId);
-  if(data.discount && (!can(actor,"billing.discount") || !["ADMIN","SUPER_ADMIN"].includes(actor.role.name))) throw new Error("Administrator approval is required for discounts until hospital policy is approved.");
+
   const branchId=await requestBranch();
   const hash=createHash("sha256").update(JSON.stringify(data)).digest("hex");
   return prisma.$transaction(async tx=>{
@@ -28,6 +28,7 @@ export async function createManualInvoice(input: InvoiceInput, requestId: string
     const items=data.items.map(i=>({...i,unitPrice:new Prisma.Decimal(i.unitPrice),amount:new Prisma.Decimal(i.unitPrice).mul(i.quantity)}));
     const subtotal=items.reduce((sum,i)=>sum.plus(i.amount),new Prisma.Decimal(0));
     const discount=new Prisma.Decimal(data.discount);const tax=new Prisma.Decimal(data.tax);
+    if(discount.gt(0))await (await import("./config")).authorizeFinancialAmount(tx,actor,"DISCOUNT",discount,subtotal);
     if(discount.gt(subtotal))throw new Error("Discount exceeds the subtotal.");
     const total=subtotal.minus(discount).plus(tax);
     if(total.gt('99999999.99')||subtotal.gt('99999999.99'))throw new Error("Invoice exceeds the supported amount.");

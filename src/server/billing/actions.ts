@@ -93,7 +93,7 @@ export async function recordPaymentAction(_prev: PaymentFormState, formData: For
 export async function refundPayment(form: FormData): Promise<PaymentFormState> {
   const actor = await requireUser();
   await assertProductionPolicy("FINANCIAL");
-  if (!can(actor, "billing.refund") || !["ADMIN","SUPER_ADMIN"].includes(actor.role.name)) return { error: "Refund permission and administrator approval are required until hospital policy is approved." };
+  if (!can(actor, "billing.refund")) return { error: "Refund permission and administrator approval are required until hospital policy is approved." };
   const parsed = z.object({
     invoiceId: z.string().min(1), requestId: z.uuid(),
     reason: z.string().trim().min(1, "Enter a refund reason.").max(250),
@@ -102,7 +102,7 @@ export async function refundPayment(form: FormData): Promise<PaymentFormState> {
   }).safeParse(Object.fromEntries(form));
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Check the refund details." };
   let result;
-  try { result = await postInvoiceRefund(parsed.data, actor.id); }
+  try { result = await postInvoiceRefund(parsed.data, actor.id, actor); }
   catch(error) { return { error: error instanceof Error ? error.message : "Refund could not be posted." }; }
   if (!result.patientId) return { error: result.error };
   revalidatePath("/billing/invoices/" + parsed.data.invoiceId);

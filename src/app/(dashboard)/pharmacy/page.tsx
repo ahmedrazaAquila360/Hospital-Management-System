@@ -7,7 +7,7 @@ import { PageHeader } from "@/components/shared/page-header";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { dispense, receive, returnStock, adjustStock } from "./actions";
+import { dispense, receive, returnStock, adjustStock, sellStock,returnStockSale } from "./actions";
 
 export default async function Pharmacy() {
   const user = await requirePermission("pharmacy.view");
@@ -37,16 +37,21 @@ export default async function Pharmacy() {
         orderBy: { createdAt: "desc" },
       })
     : [];
+  const stockThreshold=(await (await import("@/server/billing/config")).getFinancialConfig()).stockLowThreshold;
+  const saleEncounters=can(user,"pharmacy.edit")?await prisma.encounter.findMany({where:{OR:[{appointment:{is:{status:{in:["CHECKED_IN","IN_PROGRESS"]}}}},{admission:{is:{dischargedAt:null}}}]},select:{id:true,token:true,appointment:{select:{patient:{select:{patientCode:true}}}},admission:{select:{patient:{select:{patientCode:true}}}}},take:100}):[];
+  const consumables=can(user,"pharmacy.edit")?await prisma.pharmacyBatch.findMany({where:{medication:{kind:"CONSUMABLE"}},include:{medication:true}}):[];
+  const stockSales=can(user,"pharmacy.edit")?await prisma.stockSale.findMany({include:{invoice:{select:{invoiceNumber:true}},batch:{include:{medication:true}}},orderBy:{createdAt:"desc"},take:100}):[];
   return (
     <div className="space-y-6">
       <PageHeader title="Pharmacy" icon={<Pill />} />
+      {can(user,"pharmacy.edit")&&<section className="surface-card space-y-3 p-5"><h2 className="font-semibold">Non-medicine product sales</h2><form action={sellStock} className="flex flex-wrap items-end gap-3"><input type="hidden" name="requestId" value={randomUUID()}/><label>Patient MRN<input name="patientCode" required className="block rounded border p-2"/></label><label>Consumable batch<select name="batchId" required className="block rounded border p-2">{consumables.map(b=><option key={b.id} value={b.id}>{b.medication.brand} · {b.lot} · {b.quantity} available</option>)}</select></label><label>Quantity<input name="quantity" type="number" min="1" max="1000000" required className="block rounded border p-2"/></label><label>Clinical visit (optional)<select name="encounterId" className="block rounded border p-2"><option value="">Separate sale invoice</option>{saleEncounters.map(e=><option key={e.id} value={e.id}>{e.appointment?.patient.patientCode??e.admission?.patient.patientCode} · Token #{e.token}</option>)}</select></label><Button>Record sale</Button></form>{stockSales.map(s=><details key={s.id}><summary>{s.batch.medication.brand} · {s.quantity-s.returned} net units · {s.invoice.invoiceNumber}</summary>{s.returned<s.quantity&&<form action={returnStockSale} className="flex flex-wrap items-end gap-3"><input type="hidden" name="id" value={s.id}/><input type="hidden" name="expected" value={s.returned}/><label>Return quantity<input name="quantity" type="number" min="1" max={s.quantity-s.returned} required className="block rounded border p-2"/></label><label>Reason<input name="reason" minLength={3} required className="block rounded border p-2"/></label><label><input name="restock" type="checkbox"/> Suitable for restocking</label><Button>Return product</Button></form>}</details>)}</section>}
       {can(user, "pharmacy.manage") && (
         <Card>
           <CardHeader>
             <CardTitle>Receive stock</CardTitle>
           </CardHeader>
           <CardContent>
-            <form action={receive} className="grid gap-3 sm:grid-cols-3">
+            <form action={receive} className="grid gap-3 sm:grid-cols-3"><label>Product kind<select name="kind" defaultValue="MEDICINE" className="block rounded border p-2"><option value="MEDICINE">Medicine</option><option value="CONSUMABLE">Non-medicine consumable</option></select></label>
               <input type="hidden" name="requestId" value={randomUUID()}/>
               {[
                 "generic",
@@ -92,7 +97,7 @@ export default async function Pharmacy() {
           {stock.map((b) => (
             <div key={b.id}><p>
               {b.medication.generic} · {b.medication.brand} {b.medication.strength} · {b.lot} · Expiry{" "}
-              {b.expiry.toISOString().slice(0, 10)} · {b.quantity} units {b.quantity < 10 && "· Low stock"}
+              {b.expiry.toISOString().slice(0, 10)} · {b.quantity} units {b.quantity < stockThreshold && "· Low stock"}
               {b.expiry < today ? " · Expired" : b.expiry.getTime() <= expiryWarning ? " · Expires within 90 days" : ""}
             </p>{can(user,"pharmacy.manage") && <details><summary>Adjust stock</summary><form action={adjustStock} className="flex flex-wrap gap-2">
               <input type="hidden" name="batchId" value={b.id}/><input type="hidden" name="expected" value={b.quantity}/><label>Counted units<Input type="number" name="counted" min="0" required /></label><label>Reason<Input name="reason" required/></label><Button variant="outline">Save adjustment</Button></form></details>}</div>
@@ -142,7 +147,7 @@ export default async function Pharmacy() {
             {pending.map((rx) => {
               const matches = stock.filter(
                 (b) =>
-                  b.expiry >= today && b.quantity &&
+                  b.medication.kind === "MEDICINE" && b.expiry >= today && b.quantity &&
                   [b.medication.generic, b.medication.brand].some(
                     (v) => v.toLowerCase() === rx.medicineName.toLowerCase(),
                   ),
