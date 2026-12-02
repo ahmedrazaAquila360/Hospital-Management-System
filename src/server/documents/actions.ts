@@ -47,57 +47,59 @@ export async function createDocumentUploadAction(file: { name: string; size: num
 
 export async function uploadDocumentAction(_prev: DocumentUploadState, formData: FormData): Promise<DocumentUploadState> {
   const user = await requireUser();
-  // The upload button is only shown with documents.manage; enforce it here as well.
   if (!can(user, "documents.create")) return { error: NO_PERMISSION };
 
   // Either the file itself, or the R2 key the browser already uploaded it to.
   const file = formData.get("file");
   const fileKey = formData.get("fileKey");
-  let upload: { fileUrl?: string; size: number; type: string; name: string };
+  const parsed = documentUploadSchema.safeParse({
+    patientId: formData.get("patientId") ?? undefined,
+    name: formData.get("name") || (file instanceof File ? file.name : formData.get("fileName")),
+    type: formData.get("type"),
+  });
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Invalid document details." };
+
+  if (parsed.data.patientId && !await prisma.patient.findFirst({ where: { id: parsed.data.patientId, AND: [patientScope(user)] }, select: { id: true } })) return { error: "Patient unavailable." };
+  let upload: { fileUrl?: string; size: number; type: string };
 
   if (typeof fileKey === "string" && fileKey) {
     if (!isR2Configured() || !isOwnedStagingKey(fileKey, user.id)) return { error: "Upload failed. Please try again." };
     try {
       const saved = await finalizeDocumentUpload(fileKey, user.id);
-      upload = { fileUrl: `${R2_URL_PREFIX}${saved.key}`, size: saved.size, type: saved.contentType, name: String(formData.get("fileName") ?? "") };
+      upload = { fileUrl: `${R2_URL_PREFIX}${saved.key}`, size: saved.size, type: saved.contentType };
     } catch { return { error: "The upload is invalid or its contents do not match its file type." }; }
 
   } else {
     if (!(file instanceof File)) return { error: "Please choose a file to upload." };
     const problem = fileProblem(file.size, file.type);
     if (problem) return { error: problem };
-    upload = { size: file.size, type: file.type, name: file.name };
+    upload = { size: file.size, type: file.type };
   }
 
-  const parsed = documentUploadSchema.safeParse({
-    patientId: formData.get("patientId"),
-    name: formData.get("name") || upload.name,
-    type: formData.get("type"),
-  });
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Invalid document details." };
-
-  if (parsed.data.patientId && !await prisma.patient.findFirst({ where: { id: parsed.data.patientId, AND: [patientScope(user)] }, select: { id: true } })) return { error: "Patient unavailable." };
   const fileUrl = upload.fileUrl ?? (await saveUploadedFile(file as File, "documents"));
 
-  await prisma.document.create({
-    data: {
-      patientId: parsed.data.patientId || null,
-      name: parsed.data.name,
-      type: parsed.data.type,
-      fileUrl,
-      fileSize: upload.size,
-      mimeType: upload.type,
-      uploadedById: user.id,
-    },
-  });
+  await prisma.$transaction(async (tx) => {
+    const document = await tx.document.create({
+      data: {
+        patientId: parsed.data.patientId || null,
+        name: parsed.data.name,
+        type: parsed.data.type,
+        fileUrl,
+        fileSize: upload.size,
+        mimeType: upload.type,
+        uploadedById: user.id,
+      },
+    });
 
-  await prisma.activityLog.create({
-    data: {
-      userId: user.id,
-      action: "UPLOAD",
-      entityType: "Document",
-      description: `${user.name} uploaded ${parsed.data.name}.`,
-    },
+    await tx.activityLog.create({
+      data: {
+        userId: user.id,
+        action: "UPLOAD",
+        entityType: "Document",
+        entityId: document.id,
+        description: `${user.name} uploaded ${parsed.data.name}.`,
+      },
+    });
   });
 
   if (parsed.data.patientId) revalidatePath(`/patients/${parsed.data.patientId}`);

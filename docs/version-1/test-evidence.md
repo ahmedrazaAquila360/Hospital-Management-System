@@ -165,3 +165,9 @@ Using the local synthetic administrator and an isolated Chrome profile, keyboard
 On the dental chart, switching History, 2D and 3D worked. With WebGL disabled at phone width, the hardware notice intercepted pointer clicks on a tooth. The notice now occupies its own row on narrow screens. The repeat check sent an arrow key to the model, clicked the previously obstructed tooth with the notice visible and verified its selected state. Hospital GPU, printer, barcode and waiting-room device acceptance still require the intended equipment.
 
 Production preflight still reports missing deployment secrets, application origin, backup/restore connections and R2 settings. Hospital reviewer decisions and actual staging recovery evidence remain outstanding. Synthetic local evaluation remains the approved scope of this engineering handoff.
+
+## Private document browser acceptance — 2026-12-03
+
+A synthetic administrator signed in through Chrome, uploaded a small PNG from the Documents dialog, and downloaded the saved file from its protected route. Downloaded bytes matched the upload and the response specified private, no-store caching. A fresh browser context requesting the same document was redirected to login. The sample is retained in the local Documents list as “Synthetic private storage acceptance.”
+
+The upload action now validates document details and checks patient access before promoting a staged object to permanent R2 storage. Document registration and its audit entry commit together, and the audit identifies the created document. This browser run exercised local private storage. Hosted R2 CORS, private bucket access and staging document recovery require the deployment environment.
