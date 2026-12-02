@@ -118,7 +118,7 @@ export function DentalChartFallback({
 
   return (
     <div className="absolute inset-0 flex flex-col">
-      <div className="pointer-events-none absolute inset-x-3 top-3 z-10 flex justify-center">
+      <div className="pointer-events-none z-10 mx-3 mt-3 flex shrink-0 justify-center sm:absolute sm:inset-x-3 sm:top-3 sm:m-0">
         {noticeOpen ? (
           <div className="pointer-events-auto flex max-w-lg items-start gap-2 rounded-lg border border-amber-300/70 bg-amber-50/95 px-3 py-1.5 text-xs text-amber-900 shadow-sm">
             <AlertTriangle className="mt-px size-3.5 shrink-0" />

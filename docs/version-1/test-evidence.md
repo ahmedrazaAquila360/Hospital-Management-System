@@ -157,3 +157,11 @@ The navigation suite now reads **36 routes across 12 roles**, plus representativ
 Encrypted backup/restore rehearsal after both new migrations passed: **63 public table counts match** in an isolated temporary database, with branch/auth runtime read checks including PriceList, PriceListItem and StockSale. The source was not reset; the temporary restore was removed. This is synthetic database recovery only, not staging object recovery or an approved RPO/RTO measurement.
 
 No new production secrets/services were required. The main branch's 15 pilot register items still show **Awaiting Operator Approval**, financial configuration is unpopulated until explicitly configured by the administrator, and all temporary synthetic test branches were cleaned up. Local login endpoint returns 200 after server restart; existing demo credentials are retained.
+
+## Chrome acceptance follow-up
+
+Using the local synthetic administrator and an isolated Chrome profile, keyboard sign-in reached the dashboard. Patients, appointments, pharmacy, financial configuration, Guardian and the waiting board opened at 1440 and 390 CSS pixels. One initial phone-width measurement on financial configuration showed four pixels of overflow. A repeat after the form appeared found no elements past the viewport edge.
+
+On the dental chart, switching History, 2D and 3D worked. With WebGL disabled at phone width, the hardware notice intercepted pointer clicks on a tooth. The notice now occupies its own row on narrow screens. The repeat check sent an arrow key to the model, clicked the previously obstructed tooth with the notice visible and verified its selected state. Hospital GPU, printer, barcode and waiting-room device acceptance still require the intended equipment.
+
+Production preflight still reports missing deployment secrets, application origin, backup/restore connections and R2 settings. Hospital reviewer decisions and actual staging recovery evidence remain outstanding. Synthetic local evaluation remains the approved scope of this engineering handoff.
